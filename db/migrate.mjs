@@ -183,6 +183,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const schema = readFileSync(new URL('./migrations/0001_normalized_schema.sql', import.meta.url), 'utf8');
   const db = openSqlite(to);
   const report = await migrateStore(db, store, schema);
+  const schema2 = readFileSync(new URL('./migrations/0002_backend_upgrade.sql', import.meta.url), 'utf8');
+  report.migration0002 = await applyMigration(db, '0002_backend_upgrade', schema2);
   console.log(JSON.stringify({ source: from, target: to, ...report }, null, 2));
   db.close();
 }

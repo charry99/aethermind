@@ -2,7 +2,9 @@ node_modules/
 backups/
 data/
 *.sql
+!db/migrations/*.sql
 .env
 .env.*
 !.env.example
 .wrangler/
+checkpoints/

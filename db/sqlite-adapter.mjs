@@ -21,7 +21,7 @@ export function openSqlite(path = ':memory:') {
     prepare: sql => wrap(sql),
     // Atomic: any failure rolls the whole batch back (mirrors D1 batch semantics).
     // Single connection: serialize batches like D1 does server-side.
-    batch: stmts => (queue = queue.then(async () => {
+    batch: stmts => (queue = queue.catch(() => {}).then(async () => { // a failed batch must not poison later batches
       raw.exec('BEGIN');
       try {
         const out = [];

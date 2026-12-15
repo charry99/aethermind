@@ -9,7 +9,7 @@ licensing editions and white-label config, admin audit.
 ```bash
 npm install
 npm start        # http://localhost:8791
-npm test         # 48 tests (35 existing + 13 Phase 13 security)
+npm test         # 63 tests
 ```
 Demo workspace: click "Open DEMO Universe" (demo@aethermind.local). Demo data is labelled DEMO
 and separated from real workspaces, which start empty.
@@ -88,3 +88,22 @@ deployed assets locally with API routed to live Worker; headless Chromium cannot
 workers.dev via VM proxy). Still staging, not production-ready: per-isolate rate
 limiter, CSP unsafe-inline, localStorage token, no MFA/reset/monitoring, independent
 audit required.
+
+## Complete audit upgrade (DEPLOYED to staging 2026-12-15)
+63/63 tests. 26 sections, 7 state-mapped 3D modes, backend migration 0002 applied
+to live D1 (10 new tables verified), agent/mission/org/license/subscription/API-key/
+admin APIs. Worker version f4511a64-0310-407a-8c3b-3cd58aa0311d. Fresh pre-deploy D1
+backup backups/aethermind-db-20261215T064210Z.sql (SHA-256
+0603863dcf52a49a3a61f9f980eff31d924a69ee011f2ddb05d0ba1f27dc1b2f, drill PASS
+502 rows, FK violations 0; contains password hashes, treat as secret, never commit).
+Rollback: redeploy previous Worker 1c100520 or restore that backup (0002 additive,
+rollback file db/migrations/0002_rollback.sql drops only new tables). Live verified:
+health normalized, CSP/HSTS on `/`, demo login, new APIs (usage/entitlements/
+subscription/settings/search/negotiations/alliances/members/evidence report) 200,
+fresh org agent + mission draft->settled, evidence chain ok (8), history 9,
+cross-tenant 403, emergency stop blocks (400) then releases, CSRF 403, logout
+revokes (me 401), console errors none, overflow 0. Screenshots
+screenshots/live-audit-*.png (identical deployed assets locally, API routed live).
+Reports: docs/AUDIT-FINAL-2026-12-15.md, docs/AUDIT-INITIAL.md,
+docs/3D-STATE-MAPPING.md. Still staging, not production/enterprise-ready:
+independent audit, MFA/reset/monitoring, real-GPU perf remain open.

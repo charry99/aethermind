@@ -1,11 +1,11 @@
 {
   "name": "aethermind",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "AETHERMIND Autonomous Agent Economy OS - staging",
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test tests/core.test.js tests/worker-core.test.mjs tests/phase12.test.mjs tests/phase13.test.mjs"
+    "test": "node --test tests/core.test.js tests/worker-core.test.mjs tests/phase12.test.mjs tests/phase13.test.mjs tests/audit-upgrade.test.mjs tests/3d-state.test.mjs"
   },
   "dependencies": {
     "three": "0.170.0"

@@ -83,7 +83,7 @@ export async function register(db, { name, email, password, orgName }) {
 export async function login(db, email, password) {
   const u = await first(db, 'SELECT * FROM users WHERE email=? COLLATE NOCASE', String(email || '').toLowerCase().trim());
   const ok = await verifyPassword(String(password || ''), u ? u.password_hash : DUMMY_HASH);
-  if (!u || !ok) throw new Error('invalid credentials');
+  if (!u || !ok || u.status === 'suspended') throw new Error('invalid credentials');
   const token = [...crypto.getRandomValues(new Uint8Array(32))].map(x => x.toString(16).padStart(2, '0')).join('');
   const exp = new Date(Date.now() + SESSION_DAYS * 864e5).toISOString();
   await run(db, 'INSERT INTO sessions(token_hash,user_id,created_at,expires_at) VALUES(?,?,?,?)', await hash(token), u.id, now(), exp);
@@ -95,8 +95,9 @@ export async function userForToken(db, token) {
   if (!token) return null;
   const s = await first(db, 'SELECT user_id,expires_at,revoked_at FROM sessions WHERE token_hash=?', await hash(token));
   if (!s || s.revoked_at || s.expires_at <= now()) return null;
-  const u = await first(db, 'SELECT id,name,email FROM users WHERE id=?', s.user_id);
-  return u || null;
+  const u = await first(db, 'SELECT * FROM users WHERE id=?', s.user_id);
+  if (!u || u.status === 'suspended') return null;
+  return { id: u.id, name: u.name, email: u.email };
 }
 export async function revokeSession(db, token) {
   return changes(await run(db, 'UPDATE sessions SET revoked_at=? WHERE token_hash=? AND revoked_at IS NULL', now(), await hash(token || '')));
@@ -123,7 +124,7 @@ export async function orgsForUser(db, userId) {
   return rows.map(orgShape);
 }
 function orgShape(r) {
-  return { id: r.id, name: r.name, edition: r.edition, demo: !!r.demo, emergencyStop: !!r.emergency_stop,
+  return { id: r.id, name: r.name, edition: r.edition, demo: !!r.demo, status: r.status || 'active', emergencyStop: !!r.emergency_stop,
     version: r.version, whiteLabel: { brand: r.white_label_brand || 'AETHERMIND', accent: r.white_label_accent || '#22d3ee' }, createdAt: r.created_at };
 }
 export async function getOrg(db, orgId) {
@@ -189,7 +190,11 @@ export async function searchAgents(db, orgId, q = '', cap = '') {
 export async function updateAgent(db, orgId, agentId, expectedVersion, patch) {
   const fields = { name: 'name', description: 'description', status: 'status', verification: 'verification', category: 'category' };
   const sets = [], binds = [];
-  for (const [k, col] of Object.entries(fields)) if (patch[k] !== undefined) { sets.push(`${col}=?`); binds.push(String(patch[k]).slice(0, 500)); }
+  for (const [k, col] of Object.entries(fields)) if (patch[k] !== undefined) {
+    if (k === 'status' && !AGENT_STATUS.includes(patch[k])) throw new Error('invalid agent status');
+    if (k === 'verification' && !AGENT_VERIFICATION.includes(patch[k])) throw new Error('invalid verification status');
+    sets.push(`${col}=?`); binds.push(cleanStr(patch[k], k === 'name' ? 80 : 500));
+  }
   if (!sets.length) throw new Error('nothing to update');
   const r = await run(db, `UPDATE agents SET ${sets.join(',')}, version=version+1, updated_at=? WHERE org_id=? AND id=? AND version=?`,
     ...binds, now(), orgId, agentId, expectedVersion);
@@ -217,7 +222,7 @@ export async function createMission(db, orgId, actor, data, idempotencyKey) {
   const caps = cleanCaps(data.capabilities);
   const m = { id: id('mis'), orgId, title: cleanStr(data.title,120), description: cleanStr(data.description,1000),
     capabilities: caps, budgetMinor: Math.round((Number(data.budget) || 0) * 100), currency: 'SIM-USD',
-    deadline: data.deadline ? cleanStr(data.deadline,40) : null, status: 'draft', assignedAgentId: data.assignedAgentId || null,
+    deadline: data.deadline ? (Number.isNaN(Date.parse(data.deadline)) ? (() => { throw new Error('deadline must be a valid ISO date'); })() : new Date(data.deadline).toISOString()) : null, status: 'draft', assignedAgentId: data.assignedAgentId || null,
     createdBy: actor, demo: !!data.demo, version: 1, createdAt: now() };
   const stmts = [db.prepare(`INSERT INTO missions(id,org_id,title,description,capabilities_json,budget_minor,currency,deadline,status,assigned_agent_id,created_by,demo,created_at,updated_at)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
@@ -249,6 +254,15 @@ export async function transitionMission(db, orgId, actor, missionId, to, note = 
   if (!r) throw new Error('mission not found in org');
   if (org.emergencyStop && ['running', 'settled'].includes(to)) throw new Error('emergency stop active: execution/settlement blocked');
   if (!(MISSION_FLOW[r.status] || []).includes(to)) throw new Error(`invalid transition ${r.status} -> ${to}`);
+  if (to === 'running') {
+    const depTable = await first(db, "SELECT name FROM sqlite_master WHERE type='table' AND name='mission_dependencies'");
+    if (depTable) {
+      const unmet = await first(db, `SELECT COUNT(*) c FROM mission_dependencies d JOIN missions m
+        ON m.org_id=d.org_id AND m.id=d.depends_on_mission_id
+        WHERE d.org_id=? AND d.mission_id=? AND m.status NOT IN ('approved','settled')`, orgId, missionId);
+      if (unmet.c > 0) throw new Error('mission dependencies not satisfied: ' + unmet.c + ' unmet');
+    }
+  }
   const expected = opts.expectedVersion ?? r.version;
   // Guarded inserts: they only land if the conditional mission update won the race.
   const transitionId = id('trn');

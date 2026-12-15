@@ -1,10 +1,40 @@
 import * as core from './core.mjs';
 import * as repo from './db.mjs';
-import { SCHEMA_0001 } from './schema-sql.mjs';
+import { SCHEMA_0001, SCHEMA_0002 } from './schema-sql.mjs';
+import * as up from './upgrade.mjs';
 import { SEC_HEADERS, withSecurityHeaders, checkRate, csrfCheck } from './security.mjs';
 
 const SEC = SEC_HEADERS;
-const ROUTES = { '/api/health':['GET'], '/api/register':['POST'], '/api/login':['POST'], '/api/logout':['POST'], '/api/session/rotate':['POST'], '/api/sessions/revoke-all':['POST'], '/api/me':['GET'], '/api/stats':['GET'], '/api/agents':['GET','POST'], '/api/missions':['GET','POST'], '/api/missions/transition':['POST'], '/api/swarm/run':['POST'], '/api/ledger':['GET','POST'], '/api/evidence':['GET'], '/api/security/scan':['POST'], '/api/security':['GET'], '/api/audit':['GET'], '/api/licenses':['GET'], '/api/whitelabel':['POST'], '/api/emergency-stop':['POST'] };
+const ROUTES = { '/api/health':['GET'], '/api/register':['POST'], '/api/login':['POST'], '/api/logout':['POST'], '/api/session/rotate':['POST'], '/api/sessions/revoke-all':['POST'], '/api/me':['GET'], '/api/stats':['GET'], '/api/agents':['GET','POST'], '/api/missions':['GET','POST'], '/api/missions/transition':['POST'], '/api/swarm/run':['POST'], '/api/ledger':['GET','POST'], '/api/evidence':['GET'], '/api/security/scan':['POST'], '/api/security':['GET'], '/api/audit':['GET'], '/api/licenses':['GET','POST'], '/api/whitelabel':['POST'], '/api/emergency-stop':['POST'], '/api/search':['GET'], '/api/usage':['GET'], '/api/entitlements':['GET'],
+  '/api/subscription':['GET','POST'], '/api/subscription/cancel':['POST'], '/api/licenses/activate':['POST'],
+  '/api/api-keys':['GET','POST'], '/api/settings':['GET','PUT','PATCH'], '/api/settings/me':['GET','PUT','PATCH'],
+  '/api/org':['GET','PATCH'], '/api/org/members':['GET'], '/api/org/invites':['GET','POST'],
+  '/api/org/invites/accept':['POST'], '/api/negotiations':['GET','POST'], '/api/alliances':['GET','POST'],
+  '/api/evidence/report':['GET'], '/api/ledger/refund':['POST'], '/api/workflows/dependencies':['GET','POST','DELETE'],
+  '/api/admin/overview':['GET'], '/api/admin/orgs':['GET'], '/api/admin/users':['GET'] };
+// Parameterized upgrade routes (normalized mode). Each: [regex, methods]
+const PARAM_ROUTES = [
+  [/^\/api\/agents\/[^/]+$/, ['GET','PATCH','PUT']],
+  [/^\/api\/agents\/[^/]+\/(suspend|unsuspend|availability)$/, ['POST']],
+  [/^\/api\/agents\/[^/]+\/permissions$/, ['GET','PUT','POST']],
+  [/^\/api\/agents\/[^/]+\/reputation$/, ['GET']],
+  [/^\/api\/missions\/[^/]+$/, ['GET','PATCH','PUT']],
+  [/^\/api\/missions\/[^/]+\/(cancel|reject|dispute|expire|fail|retry)$/, ['POST']],
+  [/^\/api\/missions\/[^/]+\/(history|logs)$/, ['GET','POST']],
+  [/^\/api\/missions\/[^/]+\/dependencies$/, ['GET','POST','DELETE']],
+  [/^\/api\/negotiations\/[^/]+$/, ['GET']],
+  [/^\/api\/negotiations\/[^/]+\/(accept|reject|counter|expire|cancel)$/, ['POST']],
+  [/^\/api\/alliances\/[^/]+$/, ['GET']],
+  [/^\/api\/alliances\/[^/]+\/(suspend|activate|end)$/, ['POST']],
+  [/^\/api\/ledger\/[^/]+$/, ['GET']],
+  [/^\/api\/org\/members\/[^/]+$/, ['PATCH','PUT','DELETE']],
+  [/^\/api\/org\/invites\/[^/]+\/revoke$/, ['POST']],
+  [/^\/api\/api-keys\/[^/]+(\/revoke)?$/, ['POST','DELETE']],
+  [/^\/api\/admin\/(orgs|users)\/[^/]+\/(suspend|activate)$/, ['POST']],
+  [/^\/api\/licenses$/, ['GET','POST']],
+];
+const paramRoute = p => PARAM_ROUTES.find(([re]) => re.test(p));
+const isUpgradeRoute = p => !!paramRoute(p) || ['/api/search','/api/usage','/api/entitlements','/api/subscription','/api/subscription/cancel','/api/licenses/activate','/api/api-keys','/api/settings','/api/settings/me','/api/org','/api/org/members','/api/org/invites','/api/org/invites/accept','/api/negotiations','/api/alliances','/api/evidence/report','/api/ledger/refund','/api/workflows/dependencies'].includes(p) || p.startsWith('/api/admin/');
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...SEC, 'Content-Type': 'application/json' } });
 const KINDS = ['users', 'orgs', 'memberships', 'agents', 'missions', 'workflows', 'evidence', 'ledger', 'security', 'licenses', 'audit'];
 
@@ -37,25 +67,179 @@ async function saveStore(db, store) {
 }
 
 
-// Phase 12 normalized path. Enabled only when AETHERMIND_DATA_MODE=normalized (deploy gate:
-// verified D1 backup + migration rehearsal + owner approval). Default remains legacy staging.
+// Phase 12 normalized path + backend upgrade (migration 0002). Enabled only when
+// AETHERMIND_DATA_MODE=normalized. Default legacy mode keeps existing routes unchanged;
+// upgrade routes return 501 there (documented in docs/AUDIT-INITIAL.md).
+async function dispatchUpgrade(req, db, url, p, b, user, orgId, role, idem) {
+  const seg = p.split('/').filter(Boolean); // ['api', ...]
+  const write = req.method !== 'GET';
+  const needWrite = () => { if (write && !up.WRITE_ROLES.includes(role)) throw new Error('insufficient role: read-only role cannot write'); };
+  const needAdmin = () => { if (!up.ADMIN_ROLES.includes(role)) throw new Error('owner/admin only'); };
+  const notFound = what => json({ error: what + ' not found in org' }, 404);
+  // Agents
+  if (seg[1] === 'agents' && seg[2]) {
+    const agentId = decodeURIComponent(seg[2]);
+    if (!seg[3] && req.method === 'GET') { const a = await up.agentProfile(db, orgId, agentId); return a ? json({ agent: a }) : notFound('agent'); }
+    needWrite();
+    if (!seg[3] && write) return json({ agent: await up.updateAgentProfile(db, orgId, user.id, agentId, b) });
+    if (seg[3] === 'suspend') return json({ agent: await up.setAgentSuspended(db, orgId, user.id, agentId, true, b.reason) });
+    if (seg[3] === 'unsuspend') return json({ agent: await up.setAgentSuspended(db, orgId, user.id, agentId, false) });
+    if (seg[3] === 'availability') return json({ agent: await up.setAgentAvailability(db, orgId, user.id, agentId, b) });
+    if (seg[3] === 'permissions' && req.method === 'GET') {
+      const a = await up.agentProfile(db, orgId, agentId); return a ? json({ agentId, permissions: a.permissions, available: up.AGENT_PERMISSIONS }) : notFound('agent');
+    }
+    if (seg[3] === 'permissions') { needAdmin(); return json(await up.setAgentPermissions(db, orgId, user.id, agentId, b.permissions)); }
+    if (seg[3] === 'reputation') { const r = await up.reputationBreakdown(db, orgId, agentId); return r ? json({ reputation: r }) : notFound('agent'); }
+  }
+  // Missions
+  if (seg[1] === 'missions' && seg[2] && seg[2] !== 'transition') {
+    const missionId = decodeURIComponent(seg[2]);
+    if (!seg[3] && req.method === 'GET') { const m = await up.missionDetail(db, orgId, missionId); return m ? json({ mission: m }) : notFound('mission'); }
+    if (seg[3] === 'history' && req.method === 'GET') { const h = await up.missionHistory(db, orgId, missionId); return h ? json({ history: h }) : notFound('mission'); }
+    if (seg[3] === 'logs' && req.method === 'GET') {
+      if (!(await repo.getMission(db, orgId, missionId))) return notFound('mission');
+      return json({ logs: await up.missionLogs(db, orgId, missionId, Number(url.searchParams.get('limit')) || 100) });
+    }
+    if (seg[3] === 'dependencies' && req.method === 'GET') return json({ dependencies: await up.listDependencies(db, orgId, missionId) });
+    needWrite();
+    if (!seg[3] && write) return json({ mission: await up.updateMission(db, orgId, user.id, missionId, b) });
+    if (['cancel', 'reject', 'dispute', 'expire', 'fail', 'retry'].includes(seg[3]))
+      return json({ mission: await up.missionAction(db, orgId, user.id, missionId, seg[3], b, idem) });
+    if (seg[3] === 'logs') return json({ log: await up.addMissionLog(db, orgId, user.id, missionId, b.level, b.message) }, 201);
+    if (seg[3] === 'dependencies' && req.method === 'POST')
+      return json({ dependency: await up.addDependency(db, orgId, user.id, missionId, b.dependsOnMissionId) }, 201);
+    if (seg[3] === 'dependencies' && req.method === 'DELETE')
+      return json(await up.removeDependency(db, orgId, user.id, missionId, b.dependsOnMissionId || url.searchParams.get('dependsOnMissionId')));
+  }
+  if (p === '/api/workflows/dependencies') {
+    if (req.method === 'GET') return json({ dependencies: await up.listDependencies(db, orgId, url.searchParams.get('missionId') || undefined) });
+    needWrite();
+    if (req.method === 'POST') return json({ dependency: await up.addDependency(db, orgId, user.id, b.missionId, b.dependsOnMissionId) }, 201);
+    if (req.method === 'DELETE') return json(await up.removeDependency(db, orgId, user.id, b.missionId, b.dependsOnMissionId));
+  }
+  // Negotiations / alliances
+  if (seg[1] === 'negotiations') {
+    if (!seg[2] && req.method === 'GET') return json({ negotiations: await up.listNegotiations(db, orgId, url.searchParams.get('status') || undefined) });
+    needWrite();
+    if (!seg[2]) return json({ negotiation: await up.createNegotiation(db, orgId, user.id, b, idem) }, 201);
+    if (!seg[3]) { const n = await up.getNegotiation(db, orgId, seg[2]); return n ? json({ negotiation: n }) : notFound('negotiation'); }
+    return json({ negotiation: await up.negotiationAction(db, orgId, user.id, seg[2], seg[3], b) });
+  }
+  if (seg[1] === 'alliances') {
+    if (!seg[2] && req.method === 'GET') return json({ alliances: await up.listAlliances(db, orgId, url.searchParams.get('status') || undefined) });
+    needWrite();
+    if (!seg[2]) return json({ alliance: await up.createAlliance(db, orgId, user.id, b, idem) }, 201);
+    if (!seg[3]) { const a = await up.getAlliance(db, orgId, seg[2]); return a ? json({ alliance: a }) : notFound('alliance'); }
+    return json({ alliance: await up.allianceAction(db, orgId, user.id, seg[2], seg[3], b) });
+  }
+  // Evidence report (download)
+  if (p === '/api/evidence/report') {
+    const report = await up.evidenceReport(db, orgId);
+    if ((url.searchParams.get('format') || 'json') === 'text') {
+      return new Response(up.evidenceReportText(report), { status: 200, headers: { ...SEC,
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="aethermind-evidence-report.txt"' } });
+    }
+    const r = json(report);
+    r.headers.set('Content-Disposition', 'attachment; filename="aethermind-evidence-report.json"');
+    return r;
+  }
+  // Ledger refund / journal detail
+  if (p === '/api/ledger/refund') { needWrite(); return json(await up.ledgerRefund(db, orgId, user.id, b, idem), 201); }
+  if (seg[1] === 'ledger' && seg[2]) { const j = await up.journalDetail(db, orgId, decodeURIComponent(seg[2])); return j ? json({ journal: j }) : notFound('journal'); }
+  // Org members / invites / org
+  if (p === '/api/org' && req.method === 'GET') return json(await up.getOrgSettings(db, orgId));
+  if (p === '/api/org' && write) { needAdmin(); return json(await up.updateOrgSettings(db, orgId, user.id, { orgName: b.name, settings: b.settings || {}, expectedVersion: b.expectedVersion })); }
+  if (p === '/api/org/members') return json({ members: await up.listMembers(db, orgId), roles: up.ORG_ROLES });
+  if (seg[1] === 'org' && seg[2] === 'members' && seg[3]) {
+    needAdmin();
+    if (req.method === 'DELETE') return json(await up.removeMember(db, orgId, user.id, decodeURIComponent(seg[3])));
+    return json({ members: await up.setMemberRole(db, orgId, user.id, decodeURIComponent(seg[3]), b.role) });
+  }
+  if (p === '/api/org/invites' && req.method === 'GET') { needAdmin(); return json({ invites: await up.listInvites(db, orgId) }); }
+  if (p === '/api/org/invites' && write) { needAdmin(); return json(await up.createInvite(db, orgId, user.id, b, idem), 201); }
+  if (seg[1] === 'org' && seg[2] === 'invites' && seg[4] === 'revoke') { needAdmin(); return json({ invite: await up.revokeInvite(db, orgId, user.id, seg[3]) }); }
+  // Usage / entitlements / licenses / subscription
+  if (p === '/api/usage') return json({ usage: await up.usageReport(db, orgId) });
+  if (p === '/api/entitlements') return json({ entitlements: await up.entitlements(db, orgId) });
+  if (p === '/api/licenses' && req.method === 'GET') return json({ licenses: await up.listLicensesFull(db, orgId), editions: core.EDITIONS });
+  if (p === '/api/licenses' && write) { needAdmin(); return json(await up.createLicense(db, orgId, user.id, b), 201); }
+  if (p === '/api/licenses/activate') { needAdmin(); return json(await up.activateLicense(db, orgId, user.id, b.code || b.activationCode)); }
+  if (p === '/api/subscription' && req.method === 'GET') return json(await up.getSubscription(db, orgId));
+  if (p === '/api/subscription' && write) { needAdmin(); return json(await up.setSubscription(db, orgId, user.id, b)); }
+  if (p === '/api/subscription/cancel') { needAdmin(); return json(await up.cancelSubscription(db, orgId, user.id, b)); }
+  // API keys / settings / search
+  if (p === '/api/api-keys' && req.method === 'GET') { needAdmin(); return json({ apiKeys: await up.listApiKeys(db, orgId), scopes: up.API_SCOPES }); }
+  if (p === '/api/api-keys' && write) { needAdmin(); return json(await up.createApiKey(db, orgId, user.id, b, idem), 201); }
+  if (seg[1] === 'api-keys' && seg[2]) { needAdmin(); return json(await up.revokeApiKey(db, orgId, user.id, seg[2])); }
+  if (p === '/api/settings' && req.method === 'GET') return json(await up.getOrgSettings(db, orgId));
+  if (p === '/api/settings' && write) { needAdmin(); return json(await up.updateOrgSettings(db, orgId, user.id, b)); }
+  if (p === '/api/search') {
+    const types = (url.searchParams.get('types') || '').split(',').map(s => s.trim()).filter(Boolean);
+    return json({ results: await up.search(db, orgId, url.searchParams.get('q') || '', types.length ? types : undefined) });
+  }
+  return null;
+}
+
 async function handleNormalized(req, env, url, p, b) {
   const db = env.aethermind_db;
   await repo.applyMigration(db, '0001_normalized_schema', SCHEMA_0001);
+  await repo.applyMigration(db, '0002_backend_upgrade', SCHEMA_0002);
   await repo.seedDemoNormalized(db);
   if (p === '/api/register' && req.method === 'POST') return json(await repo.register(db, b), 201);
   if (p === '/api/login' && req.method === 'POST') return json(await repo.login(db, b.email, b.password));
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (p === '/api/logout' && req.method === 'POST') return json({ revoked: await repo.revokeSession(db, token) });
-  if (p === '/api/session/rotate' && req.method === 'POST') return json(await repo.rotateSession(db, token));
-  const user = await repo.userForToken(db, token);
-  if (p === '/api/sessions/revoke-all' && req.method === 'POST') { if (!user) return json({ error: 'sign in required' }, 401); return json({ revoked: await repo.revokeAllSessions(db, user.id) }); }
+  const apiKeyUser = token.startsWith('amk_') ? await up.userForApiKey(db, token) : null;
+  if (p === '/api/logout' && req.method === 'POST') return json({ revoked: apiKeyUser ? 0 : await repo.revokeSession(db, token) });
+  if (p === '/api/session/rotate' && req.method === 'POST') {
+    if (apiKeyUser) return json({ error: 'api keys cannot rotate sessions' }, 403);
+    return json(await repo.rotateSession(db, token));
+  }
+  const user = apiKeyUser || await repo.userForToken(db, token);
+  if (p === '/api/sessions/revoke-all' && req.method === 'POST') {
+    if (!user || user.apiKey) return json({ error: 'sign in required' }, 401);
+    return json({ revoked: await repo.revokeAllSessions(db, user.id) });
+  }
   if (!user) return json({ error: 'sign in required' }, 401);
-  if (p === '/api/me') return json({ user, orgs: await repo.orgsForUser(db, user.id), emergencyStop: false });
-  const orgId = url.searchParams.get('orgId') || b.orgId;
-  if (!orgId || !(await repo.canAccess(db, user.id, orgId))) return json({ error: 'tenant access denied' }, 403);
+  if (p === '/api/me') return json({ user: { id: user.id, name: user.name, email: user.email, apiKey: !!user.apiKey },
+    orgs: user.apiKey ? [await repo.getOrg(db, user.apiKeyOrgId)].filter(Boolean) : await repo.orgsForUser(db, user.id),
+    platformAdmin: user.apiKey ? false : await up.isPlatformAdmin(db, user.id), emergencyStop: false });
+  // Non-tenant upgrade routes (session auth only, never API keys).
+  if (p === '/api/org/invites/accept' && req.method === 'POST') {
+    if (user.apiKey) return json({ error: 'api keys cannot accept invites' }, 403);
+    return json(await up.acceptInvite(db, user, b.token));
+  }
+  if (p === '/api/settings/me') {
+    if (user.apiKey) return json({ error: 'api keys have no user settings' }, 403);
+    return req.method === 'GET' ? json(await up.getUserSettings(db, user.id))
+      : json(await up.updateUserSettings(db, user.id, b));
+  }
+  if (p.startsWith('/api/admin/')) {
+    if (user.apiKey || !(await up.isPlatformAdmin(db, user.id)))
+      return json({ error: 'platform admin only' }, 403);
+    const seg = p.split('/').filter(Boolean);
+    if (p === '/api/admin/overview') return json({ overview: await up.adminOverview(db) });
+    if (p === '/api/admin/orgs') return json({ orgs: await up.adminOrgs(db) });
+    if (p === '/api/admin/users') return json({ users: await up.adminUsers(db) });
+    if (seg[2] === 'orgs') return json(await up.adminSetOrgStatus(db, user.id, seg[3], seg[4] === 'suspend' ? 'suspended' : 'active'));
+    if (seg[2] === 'users') return json(await up.adminSetUserStatus(db, user.id, seg[3], seg[4] === 'suspend' ? 'suspended' : 'active'));
+    return json({ error: 'not found' }, 404);
+  }
+  const orgId = url.searchParams.get('orgId') || b.orgId || (user.apiKey ? user.apiKeyOrgId : undefined);
+  if (user.apiKey && orgId !== user.apiKeyOrgId) return json({ error: 'tenant access denied' }, 403);
+  if (user.apiKey) {
+    const need = req.method === 'GET' ? 'read' : 'write';
+    if (!user.scopes.includes(need)) return json({ error: 'api key scope denied: requires ' + need }, 403);
+    if (['/api/api-keys', '/api/org/invites', '/api/subscription', '/api/licenses/activate'].some(x => p.startsWith(x)) && req.method !== 'GET')
+      return json({ error: 'api keys cannot manage keys, invites, subscriptions or licenses' }, 403);
+  }
+  const role = orgId ? await repo.roleOf(db, user.id, orgId) : null;
+  if (!orgId || !role) return json({ error: 'tenant access denied' }, 403);
   const org = await repo.getOrg(db, orgId);
+  if (org && org.status === 'suspended') return json({ error: 'organization suspended by platform admin' }, 403);
   const idem = req.headers.get('idempotency-key') || b.idempotencyKey || undefined;
+  const upgraded = await dispatchUpgrade(req, db, url, p, b, user, orgId, role, idem);
+  if (upgraded) return upgraded;
   if (p === '/api/stats') return json({ org, stats: await repo.stats(db, orgId), ledger: await repo.ledgerBalance(db, orgId), evidenceChain: await repo.verifyEvidenceChain(db, orgId) });
   if (p === '/api/agents' && req.method === 'GET') return json({ agents: await repo.searchAgents(db, orgId, url.searchParams.get('q') || '', url.searchParams.get('cap') || '') });
   if (p === '/api/agents' && req.method === 'POST') return json({ agent: await repo.createAgent(db, orgId, user.id, b, idem) }, 201);
@@ -70,20 +254,19 @@ async function handleNormalized(req, env, url, p, b) {
   if (p === '/api/security/scan' && req.method === 'POST') return json({ events: await repo.securityScan(db, orgId) });
   if (p === '/api/security') return json({ events: await repo.listSecurity(db, orgId) });
   if (p === '/api/audit') return json({ audit: await repo.listAudit(db, orgId) });
-  if (p === '/api/licenses') return json({ licenses: await repo.listLicenses(db, orgId), editions: core.EDITIONS });
   if (p === '/api/whitelabel' && req.method === 'POST') return json({ org: await repo.setWhiteLabel(db, orgId, user.id, b, b.expectedVersion) });
   if (p === '/api/emergency-stop' && req.method === 'POST') return json(await repo.setEmergencyStop(db, orgId, user.id, !!b.on, b.expectedVersion));
   return json({ error: 'not found' }, 404);
 }
-
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     const p = url.pathname;
     if (!p.startsWith('/api/')) return withSecurityHeaders(await env.ASSETS.fetch(req));
     try {
-      if (!ROUTES[p]) return json({ error: 'not found' }, 404);
-      if (!ROUTES[p].includes(req.method)) return json({ error: 'method not allowed' }, 405);
+      const allowed = ROUTES[p] || (paramRoute(p) || [])[1];
+      if (!allowed) return json({ error: 'not found' }, 404);
+      if (!allowed.includes(req.method)) return json({ error: 'method not allowed' }, 405);
       const rl = checkRate(req, p);
       if (!rl.ok) { const r = json({ error: 'too many requests' }, 429); r.headers.set('Retry-After', String(rl.retryAfter)); return r; }
       const csrf = csrfCheck(req, url);
@@ -95,12 +278,13 @@ export default {
         return json({ ok: true, product: 'AETHERMIND', mode: 'staging', dataMode: env.AETHERMIND_DATA_MODE === 'normalized' ? 'normalized' : 'legacy-entity', mainnet: false, realFunds: false, finance: 'simulation-only', database: 'D1', demoDataLabelled: true });
       }
       let b = {};
-      if (req.method === 'POST') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
         const text = await req.text();
         if (text.length > 65536) return json({ error: 'body too large' }, 413);
         if (text.trim()) { try { b = JSON.parse(text); } catch { return json({ error: 'invalid JSON' }, 400); } }
       }
       if (env.AETHERMIND_DATA_MODE === 'normalized') return await handleNormalized(req, env, url, p, b);
+      if (isUpgradeRoute(p)) return json({ error: 'this API requires normalized data mode (AETHERMIND_DATA_MODE=normalized)' }, 501);
       const store = await loadStore(db);
       if (p === '/api/register' && req.method === 'POST') { const r = await core.register(store, b); await saveStore(db, store); return json(r, 201); }
       if (p === '/api/login' && req.method === 'POST') { const r = await core.login(store, b.email, b.password); await saveStore(db, store); return json(r); }
@@ -140,7 +324,7 @@ export default {
       return json({ error: 'not found' }, 404);
     } catch (e) {
       if (e && e.code === 'CONFLICT') return json({ error: e.message }, 409);
-      const known = /required|invalid|not found|denied|only|blocked|rejected|out of range|positive|limit reached|registration failed|sign in|unbalanced|one-sided|nothing to update/i;
+      const known = /required|invalid|not found|denied|only|blocked|rejected|out of range|positive|limit reached|registration failed|sign in|unbalanced|one-sided|nothing to update|insufficient|cycle|already exists|exceeds|expired|suspended|cannot|unknown|must be|too large|not satisfied|duplicate|different email|invite|read-only|terminal|only failed/i;
       if (e && known.test(e.message || '')) return json({ error: e.message }, 400);
       console.error('aethermind internal error', e && e.message);
       return json({ error: 'internal error' }, 500);

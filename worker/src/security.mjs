@@ -56,9 +56,9 @@ export function checkRate(req, pathname) {
   return rateLimit('read:' + ip, 600, 60e3);
 }
 // CSRF: auth is Bearer header (not cookie), so classic CSRF does not apply.
-// Defence in depth: reject cross-origin POSTs and non-JSON POST bodies.
+// Defence in depth: reject cross-origin writes and non-JSON write bodies.
 export function csrfCheck(req, url) {
-  if (req.method !== 'POST') return null;
+  if (req.method === 'GET' || req.method === 'HEAD') return null;
   const origin = req.headers.get('origin');
   if (origin) {
     let o; try { o = new URL(origin); } catch { return 'invalid origin'; }
