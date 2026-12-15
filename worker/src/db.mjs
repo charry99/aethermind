@@ -2,9 +2,8 @@
 // Entity-level atomic writes only: no whole-store load/save, no DELETE-all rewrite.
 // Every tenant-scoped query/write carries org_id; composite FKs enforce it in the DB too.
 // Finance is SIM-USD simulation only, integer minor units. No real funds, no signing.
-import { id, now, hash, hashPassword, verifyPassword, MISSION_FLOW, EDITIONS } from './core.mjs';
+import { id, now, hash, hashPassword, verifyPassword, passwordNeedsRehash, DUMMY_HASH, MISSION_FLOW, EDITIONS } from './core.mjs';
 import { cleanStr, cleanCaps, enumOr, AGENT_STATUS, AGENT_VERIFICATION, validPassword, MAX_SIM_AMOUNT } from './security.mjs';
-const DUMMY_HASH = 'pbkdf2$100000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000';
 
 export class ConflictError extends Error { constructor(m) { super(m); this.code = 'CONFLICT'; } }
 const SESSION_DAYS = 7;
@@ -104,6 +103,7 @@ export async function login(db, email, password) {
   const u = await first(db, 'SELECT * FROM users WHERE email=? COLLATE NOCASE', String(email || '').toLowerCase().trim());
   const ok = await verifyPassword(String(password || ''), u ? u.password_hash : DUMMY_HASH);
   if (!u || !ok || u.status === 'suspended') throw new Error('invalid credentials');
+  if (passwordNeedsRehash(u.password_hash)) await run(db, 'UPDATE users SET password_hash=?,updated_at=? WHERE id=?', await hashPassword(String(password)), now(), u.id);
   const token = [...crypto.getRandomValues(new Uint8Array(32))].map(x => x.toString(16).padStart(2, '0')).join('');
   const exp = new Date(Date.now() + SESSION_DAYS * 864e5).toISOString();
   await run(db, 'INSERT INTO sessions(token_hash,user_id,created_at,expires_at) VALUES(?,?,?,?)', await hash(token), u.id, now(), exp);
@@ -535,11 +535,13 @@ export async function seedDemoNormalized(db) {
   if (existing) { // shared public demo is read-only: downgrade demo operator, revoke its keys/invites
     const du = await first(db, "SELECT id FROM users WHERE email='demo@aethermind.local'");
     if (du) { await run(db, "UPDATE memberships SET role='viewer' WHERE org_id=? AND user_id=?", existing.id, du.id);
+      try { await run(db, "UPDATE users SET email_verified_at=COALESCE(email_verified_at,created_at),mfa_secret_enc=NULL,mfa_pending_enc=NULL,mfa_enabled_at=NULL WHERE id=?", du.id); } catch {}
       await run(db, 'UPDATE api_keys SET revoked_at=? WHERE org_id=? AND created_by=? AND revoked_at IS NULL', now(), existing.id, du.id);
       await run(db, "UPDATE org_invites SET status='revoked' WHERE org_id=? AND invited_by=? AND status='pending'", existing.id, du.id); }
     return null; }
   let user, org; try { ({ user, org } = await register(db, { name: 'Demo Operator', email: 'demo@aethermind.local', password: 'demo-password-123', orgName: 'DEMO Universe (labelled demo data)' })); } catch (e) { if (/registration failed|UNIQUE|constraint/i.test(e.message)) return null; throw e; }
   await run(db, "UPDATE organizations SET demo=1, edition='business', version=version+1 WHERE id=?", org.id);
+  try { await run(db, "UPDATE users SET email_verified_at=created_at WHERE id=?", user.id); } catch {}
   org.demo = true; org.edition = 'business';
   const defs = [['Planner Prime', 'planning,orchestration', 'planner'], ['Research Relay', 'research,analysis', 'researcher'], ['Builder Node', 'development,testing', 'developer'], ['Sentinel Audit', 'security,audit', 'auditor'], ['Verifier Core', 'verification,proof', 'verifier'], ['Data Cartographer', 'data,analytics', 'analyst']];
   const agents = [];

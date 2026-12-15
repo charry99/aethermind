@@ -149,3 +149,29 @@ compatibility is fixture-only, no live integration claim. Reports:
 docs/PHASE_15_AGENT_PROTOCOLS.md, docs/PHASE_15_INTEGRATION_SECURITY.md,
 docs/PHASE_15_COMPATIBILITY.md. Verdict PASS WITH FINDINGS, staging only, not
 production-ready.
+
+## Phase 16 independent audit (DEPLOYED to staging 2026-12-15)
+92/92 tests. Independent security/protocol audit, verdict PASS WITH FINDINGS.
+Five High findings fixed and live-retested (platform-secret exfiltration,
+license self-grant, local emergency stop, external evidence append race,
+external execution ignoring cancel/emergency stop) plus Medium fixes.
+Commits e2aa8cde and 195221e6. Reports: docs/PHASE_16_INDEPENDENT_AUDIT.md,
+docs/PHASE_16_SECURITY_FINDINGS.md, docs/PHASE_16_REMEDIATION_PLAN.md,
+docs/PHASE_16_RELIABILITY_REPORT.md. Staging only, not production-ready.
+
+## Phase 17 account security (DEPLOYED to staging 2026-12-15)
+99/99 tests, 0 skipped (baseline 92/92). MFA TOTP with AES-GCM-encrypted
+secret + hashed single-use recovery codes, email verification + password
+reset token flows with truthful outbox (Resend only if RESEND_API_KEY +
+EMAIL_FROM configured; otherwise recorded not sent, never faked), account +
+email/IP + IP lockout (5 failures/15 min → 15 min lock, HTTP 429), PBKDF2
+600,000 with legacy rehash on login, HttpOnly Secure SameSite cookie session
++ CSRF double-submit (Bearer kept as migration path, frontend stores no
+session token), session list/revoke, inline JS/CSS extracted so CSP is
+script-src 'self' (style-src-attr 'unsafe-inline' remains for dynamic style
+attributes). Migration db/migrations/0006_account_security.sql (+ rollback;
+nullable columns remain on rollback). Demo stays read-only, tenant isolation
+preserved. Screenshots screenshots/phase17-desktop.png and
+screenshots/phase17-mobile.png (local QA, overflow 0). AETHERMIND_ACCOUNT_KEY Worker secret configured at deploy (value never printed/committed); MFA setup verified live. No live Resend or
+authenticator-app enrollment test yet; email remains truthful outbox until a provider is configured. Report: docs/PHASE_17_ACCOUNT_SECURITY.md.
+Verdict PASS WITH FINDINGS, staging only, not production-ready. Live verified: cookie+CSRF, CSP script-src 'self', demo read-only, mission settled, lockout 429, MFA setup gate, generic reset, session revoke. PBKDF2 600k is chained in 100k chunks (Workers WebCrypto cap).

@@ -1,14 +1,15 @@
 import * as core from './core.mjs';
 import * as repo from './db.mjs';
-import { SCHEMA_0001, SCHEMA_0002, SCHEMA_0003, SCHEMA_0004, SCHEMA_0005 } from './schema-sql.mjs';
+import { SCHEMA_0001, SCHEMA_0002, SCHEMA_0003, SCHEMA_0004, SCHEMA_0005, SCHEMA_0006 } from './schema-sql.mjs';
+import * as account from './account.mjs';
 import * as integrations from './integrations.mjs';
 import * as jobs from './jobs.mjs';
 import { correlationId, observe, metricsSnapshot } from './observability.mjs';
 import * as up from './upgrade.mjs';
-import { SEC_HEADERS, withSecurityHeaders, checkRate, csrfCheck } from './security.mjs';
+import { SEC_HEADERS, withSecurityHeaders, checkRate, csrfCheck, parseCookies, sessionCookie, csrfCookie, clearAuthCookies, clientIp, timingSafeEqualStr } from './security.mjs';
 
 const SEC = SEC_HEADERS;
-const ROUTES = { '/api/health':['GET'], '/api/register':['POST'], '/api/login':['POST'], '/api/logout':['POST'], '/api/session/rotate':['POST'], '/api/sessions/revoke-all':['POST'], '/api/me':['GET'], '/api/stats':['GET'], '/api/agents':['GET','POST'], '/api/missions':['GET','POST'], '/api/missions/transition':['POST'], '/api/swarm/run':['POST'], '/api/ledger':['GET','POST'], '/api/evidence':['GET'], '/api/security/scan':['POST'], '/api/security':['GET'], '/api/audit':['GET'], '/api/licenses':['GET','POST'], '/api/whitelabel':['POST'], '/api/emergency-stop':['POST'], '/api/search':['GET'], '/api/usage':['GET'], '/api/entitlements':['GET'],
+const ROUTES = { '/api/health':['GET'], '/api/register':['POST'], '/api/login':['POST'], '/api/logout':['POST'], '/api/session/rotate':['POST'], '/api/sessions/revoke-all':['POST'], '/api/sessions':['GET'], '/api/account/status':['GET'], '/api/account/email/request':['POST'], '/api/account/email/verify':['POST'], '/api/account/password/request-reset':['POST'], '/api/account/password/reset':['POST'], '/api/account/mfa/setup':['POST'], '/api/account/mfa/confirm':['POST'], '/api/account/mfa/disable':['POST'], '/api/account/mfa/verify':['POST'], '/api/me':['GET'], '/api/stats':['GET'], '/api/agents':['GET','POST'], '/api/missions':['GET','POST'], '/api/missions/transition':['POST'], '/api/swarm/run':['POST'], '/api/ledger':['GET','POST'], '/api/evidence':['GET'], '/api/security/scan':['POST'], '/api/security':['GET'], '/api/audit':['GET'], '/api/licenses':['GET','POST'], '/api/whitelabel':['POST'], '/api/emergency-stop':['POST'], '/api/search':['GET'], '/api/usage':['GET'], '/api/entitlements':['GET'],
   '/api/subscription':['GET','POST'], '/api/subscription/cancel':['POST'], '/api/licenses/activate':['POST'],
   '/api/api-keys':['GET','POST'], '/api/settings':['GET','PUT','PATCH'], '/api/settings/me':['GET','PUT','PATCH'],
   '/api/org':['GET','PATCH'], '/api/org/members':['GET'], '/api/org/invites':['GET','POST'],
@@ -45,10 +46,13 @@ const PARAM_ROUTES = [
   [/^\/api\/integrations\/agents\/[^/]+\/(discover|verify|revoke|webhook-callback)$/, ['POST']],
   [/^\/api\/integrations\/negotiations\/[^/]+$/, ['GET']],
   [/^\/api\/integrations\/negotiations\/[^/]+\/(transition|execute)$/, ['POST']],
+  [/^\/api\/sessions\/[^/]+\/revoke$/, ['POST']],
 ];
 const paramRoute = p => PARAM_ROUTES.find(([re]) => re.test(p));
 const isUpgradeRoute = p => !!paramRoute(p) || ['/api/search','/api/usage','/api/entitlements','/api/subscription','/api/subscription/cancel','/api/licenses/activate','/api/api-keys','/api/settings','/api/settings/me','/api/org','/api/org/members','/api/org/invites','/api/org/invites/accept','/api/negotiations','/api/alliances','/api/evidence/report','/api/ledger/refund','/api/workflows/dependencies','/api/jobs','/api/jobs/claim','/api/jobs/recover','/api/org/export','/api/org/deletion-request','/api/org/deletion-cancel','/api/ops/metrics','/api/integrations','/api/integrations/agents','/api/integrations/negotiations'].includes(p) || p.startsWith('/api/integrations/') || p.startsWith('/api/admin/');
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...SEC, 'Content-Type': 'application/json' } });
+const withCookies = (resp, cookies) => { for (const c of cookies) resp.headers.append('Set-Cookie', c); return resp; };
+const authCookies = r => r && r.token ? [sessionCookie(r.token), csrfCookie(r.csrfToken || '')] : [];
 const KINDS = ['users', 'orgs', 'memberships', 'agents', 'missions', 'workflows', 'evidence', 'ledger', 'security', 'licenses', 'audit'];
 
 async function init(db) {
@@ -241,27 +245,79 @@ async function handleNormalized(req, env, url, p, b) {
     await repo.applyMigration(db, '0003_refund_claims', SCHEMA_0003);
     await repo.applyMigration(db, '0004_scalability_jobs', SCHEMA_0004);
     await repo.applyMigration(db, '0005_agent_integrations', SCHEMA_0005);
+    await repo.applyMigration(db, '0006_account_security', SCHEMA_0006);
     await repo.seedDemoNormalized(db);
     _initDone.add(db);
   }
-  if (p === '/api/register' && req.method === 'POST') return json(await repo.register(db, b), 201);
-  if (p === '/api/login' && req.method === 'POST') return json(await repo.login(db, b.email, b.password));
-  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  const apiKeyUser = token.startsWith('amk_') ? await up.userForApiKey(db, token) : null;
-  if (p === '/api/logout' && req.method === 'POST') return json({ revoked: apiKeyUser ? 0 : await repo.revokeSession(db, token) });
+  const meta = { ip: clientIp(req), userAgent: req.headers.get('user-agent') || '' };
+  if (p === '/api/register' && req.method === 'POST') {
+    const r = await repo.register(db, b);
+    let email = null;
+    try { email = (await account.requestEmailVerification(db, r.user, env)).email; } catch { email = { sent: false, status: 'unavailable' }; }
+    return json({ ...r, emailVerification: email }, 201);
+  }
+  if (p === '/api/login' && req.method === 'POST') {
+    const r = await account.loginAccount(db, b.email, b.password, meta, env);
+    return r.mfaRequired ? json(r) : withCookies(json(r), authCookies(r));
+  }
+  if (p === '/api/account/mfa/verify' && req.method === 'POST') {
+    const r = await account.verifyMfaLogin(db, b.challenge, b.code, meta, env);
+    return withCookies(json(r), authCookies(r));
+  }
+  if (p === '/api/account/email/verify' && req.method === 'POST') return json(await account.verifyEmail(db, b.token));
+  if (p === '/api/account/password/request-reset' && req.method === 'POST') return json(await account.requestPasswordReset(db, b.email, env));
+  if (p === '/api/account/password/reset' && req.method === 'POST')
+    return withCookies(json(await account.resetPassword(db, b.token, b.password)), clearAuthCookies());
+  const cookies = parseCookies(req);
+  const cookieToken = cookies.am_session || '';
+  const bearerToken = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const token = cookieToken || bearerToken;
+  const cookieAuth = !!cookieToken;
+  const apiKeyUser = !cookieAuth && token.startsWith('amk_') ? await up.userForApiKey(db, token) : null;
+  if (cookieAuth && req.method !== 'GET' && req.method !== 'HEAD') {
+    const sess = await account.sessionForToken(db, token);
+    const presented = req.headers.get('x-csrf-token') || '';
+    if (!sess || !sess.csrf_hash || !timingSafeEqualStr(await core.hash(presented), sess.csrf_hash))
+      return json({ error: 'CSRF token required for cookie-authenticated writes' }, 403);
+  }
+  if (p === '/api/logout' && req.method === 'POST')
+    return withCookies(json({ revoked: apiKeyUser ? 0 : await repo.revokeSession(db, token) }), clearAuthCookies());
   if (p === '/api/session/rotate' && req.method === 'POST') {
     if (apiKeyUser) return json({ error: 'api keys cannot rotate sessions' }, 403);
-    return json(await repo.rotateSession(db, token));
+    const current = await repo.userForToken(db, token);
+    if (!current) return json({ error: 'sign in required' }, 401);
+    await repo.revokeSession(db, token);
+    const r = await account.createSession(db, current, meta, 'rotated');
+    return withCookies(json(r), authCookies(r));
   }
   const user = apiKeyUser || await repo.userForToken(db, token);
   if (p === '/api/sessions/revoke-all' && req.method === 'POST') {
     if (!user || user.apiKey) return json({ error: 'sign in required' }, 401);
     if (user.email==='demo@aethermind.local') return json({ error: 'demo account is read-only' }, 403);
-    return json({ revoked: await repo.revokeAllSessions(db, user.id) });
+    return withCookies(json({ revoked: await repo.revokeAllSessions(db, user.id) }), clearAuthCookies());
   }
   if (!user) return json({ error: 'sign in required' }, 401);
+  if (p === '/api/sessions' && req.method === 'GET') {
+    if (user.apiKey) return json({ error: 'api keys have no sessions' }, 403);
+    return json({ sessions: await account.listSessions(db, user.id, token) });
+  }
+  const sessRevoke = p.match(/^\/api\/sessions\/([^/]+)\/revoke$/);
+  if (sessRevoke && req.method === 'POST') {
+    if (user.apiKey) return json({ error: 'api keys have no sessions' }, 403);
+    return json(await account.revokeSessionById(db, user, decodeURIComponent(sessRevoke[1])));
+  }
+  if (p.startsWith('/api/account/')) {
+    if (user.apiKey) return json({ error: 'api keys cannot manage account security' }, 403);
+    if (p === '/api/account/status') return json(await account.mfaStatus(db, user.id));
+    if (p === '/api/account/email/request') return json(await account.requestEmailVerification(db, user, env));
+    if (p === '/api/account/mfa/setup') return json(await account.setupMfa(db, user, b.password, env));
+    if (p === '/api/account/mfa/confirm') return json(await account.confirmMfa(db, user, b.code, env));
+    if (p === '/api/account/mfa/disable') return json(await account.disableMfa(db, user, b.password, b.code, env));
+    return json({ error: 'not found' }, 404);
+  }
   if (p === '/api/me') return json({ user: { id: user.id, name: user.name, email: user.email, apiKey: !!user.apiKey },
     orgs: user.apiKey ? [await repo.getOrg(db, user.apiKeyOrgId)].filter(Boolean) : await repo.orgsForUser(db, user.id),
+    account: user.apiKey ? null : await account.mfaStatus(db, user.id).catch(() => null),
     platformAdmin: user.apiKey ? false : await up.isPlatformAdmin(db, user.id), emergencyStop: false });
   // Non-tenant upgrade routes (session auth only, never API keys).
   if (p === '/api/org/invites/accept' && req.method === 'POST') {
@@ -373,8 +429,8 @@ export default {
       if (req.method !== 'GET' && p !== '/api/login') return json({ error: 'legacy data mode is read-only; enable normalized mode for writes' }, 501);
       const store = await loadStore(db);
       if (p === '/api/register' && req.method === 'POST') { const r = await core.register(store, b); await saveStore(db, store); return json(r, 201); }
-      if (p === '/api/login' && req.method === 'POST') { const r = await core.login(store, b.email, b.password); await saveStore(db, store); return json(r); }
-      const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+      if (p === '/api/login' && req.method === 'POST') { const r = await core.login(store, b.email, b.password); await saveStore(db, store); return withCookies(json(r), [sessionCookie(r.token)]); }
+      const token = parseCookies(req).am_session || (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
       if (p === '/api/logout' && req.method === 'POST') { const n = await core.revokeSession(store, token); await saveStore(db, store); return json({ revoked: n }); }
       if (p === '/api/session/rotate' && req.method === 'POST') { const r = await core.rotateSession(store, token); await saveStore(db, store); return json(r); }
       const user = await core.userForToken(store, token);
@@ -411,7 +467,8 @@ export default {
       return json({ error: 'not found' }, 404);
     } catch (e) {
       if (e && e.code === 'CONFLICT') return json({ error: e.message }, 409);
-      const known = /required|invalid|not found|denied|only|blocked|rejected|out of range|positive|limit reached|registration failed|sign in|unbalanced|one-sided|nothing to update|insufficient|cycle|already exists|exceeds|expired|suspended|cannot|unknown|must be|too large|not satisfied|duplicate|different email|invite|read-only|terminal|only failed|must not|fixture/i;
+      if (e && e.code === 'LOCKED') { const r = json({ error: e.message }, 429); r.headers.set('Retry-After', String(e.retryAfter || 900)); return r; }
+      const known = /required|invalid|not found|denied|only|blocked|rejected|out of range|positive|limit reached|registration failed|sign in|unbalanced|one-sided|nothing to update|insufficient|cycle|already exists|exceeds|expired|suspended|cannot|unknown|must be|too large|not satisfied|duplicate|different email|invite|read-only|terminal|only failed|must not|fixture|MFA|verification token|reset token|already enabled|setup not started/i;
       if (e && known.test(e.message || '')) return json({ error: e.message }, 400);
       console.error('aethermind internal error', e && e.message);
       return json({ error: 'internal error' }, 500);

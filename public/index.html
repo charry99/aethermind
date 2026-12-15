@@ -2,154 +2,25 @@
 <meta name="description" content="AETHERMIND NEXUS — The Autonomous Agent Economy OS. Staging build, demo data labelled, finance simulation-only.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2238%22 fill=%22none%22 stroke=%22%23d4af6a%22 stroke-width=%226%22/><circle cx=%2250%22 cy=%2250%22 r=%2210%22 fill=%22%2322d3ee%22/></svg>">
 <title>AETHERMIND NEXUS — The Autonomous Agent Economy OS</title>
-<style>
-@font-face{font-family:'Orbitron';src:url('fonts/Orbitron-700.woff2') format('woff2');font-weight:700;font-display:swap}
-@font-face{font-family:'Orbitron';src:url('fonts/Orbitron-900.woff2') format('woff2');font-weight:900;font-display:swap}
-@font-face{font-family:'Inter';src:url('fonts/Inter-400.woff2') format('woff2');font-weight:400;font-display:swap}
-@font-face{font-family:'Inter';src:url('fonts/Inter-600.woff2') format('woff2');font-weight:600;font-display:swap}
-@font-face{font-family:'Inter';src:url('fonts/Inter-800.woff2') format('woff2');font-weight:800;font-display:swap}
-:root{--obs:#030408;--graph:#0a0d16;--navy:#0b1226;--gold:#d4af6a;--gold2:#f0d9a8;--plat:#e8ecf4;--sil:#a7b3c7;--cy:#22d3ee;--vi:#8b5cf6;--ok:#34d399;--warn:#fbbf24;--bad:#fb7185;--line:rgba(212,175,106,.30);--line2:rgba(154,167,189,.18);--glass:rgba(9,12,22,.78);--display:'Orbitron','Segoe UI',system-ui,sans-serif;--sans:'Inter',system-ui,'Segoe UI',Roboto,sans-serif;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace;--pad:24px}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--obs);color:var(--plat);font:15px/1.6 var(--sans);overflow-x:hidden}
-body.density-compact{--pad:16px;font-size:14px}
-body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(1100px 620px at 82% -8%,rgba(139,92,246,.16),transparent 60%),radial-gradient(900px 540px at -5% 12%,rgba(34,211,238,.10),transparent 60%),radial-gradient(700px 420px at 55% 110%,rgba(212,175,106,.09),transparent 60%)}
-a{color:var(--gold2)}::selection{background:rgba(212,175,106,.35)}
-:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
-.skip{position:fixed;left:12px;top:-60px;z-index:200;background:var(--gold2);color:#171106;padding:10px 16px;font-weight:800;transition:top .2s}.skip:focus{top:12px}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-/* intro */
-#intro{position:fixed;inset:0;z-index:100;background:#010204;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity .9s ease;padding:20px}
-#intro.gone{opacity:0;pointer-events:none}
-.introMark{width:92px;height:92px;border:1px solid var(--gold);border-radius:50%;display:grid;place-items:center;font:900 34px var(--display);color:var(--gold2);position:relative;animation:markIn 1.6s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 0 60px rgba(212,175,106,.25),inset 0 0 34px rgba(34,211,238,.18)}
-.introMark::before,.introMark::after{content:"";position:absolute;border:1px solid rgba(34,211,238,.4);border-radius:50%;inset:-22px;animation:spin 7s linear infinite;border-top-color:transparent;border-bottom-color:transparent}
-.introMark::after{inset:-42px;border-color:rgba(139,92,246,.35);border-left-color:transparent;border-right-color:transparent;animation-duration:11s;animation-direction:reverse}
-@keyframes markIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
-@keyframes spin{to{transform:rotate(360deg)}}
-#intro h1{font:900 clamp(26px,5vw,52px)/1.15 var(--display);letter-spacing:.18em;text-transform:uppercase;margin:26px 0 0;text-align:center;animation:markIn 1.8s .35s both}
-#intro h1 span{color:var(--gold)}
-#intro p{color:var(--sil);letter-spacing:.28em;font-size:11px;text-transform:uppercase;animation:markIn 1.8s .6s both;text-align:center;padding:0 16px}
-/* header / nav */
-header{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:60;width:min(1500px,calc(100% - 20px));display:flex;gap:12px;align-items:center;padding:8px 14px;background:rgba(5,7,13,.82);backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:4px;box-shadow:0 24px 60px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.06)}
-.logo{font:900 15px var(--display);letter-spacing:.22em;white-space:nowrap}.logo span{color:var(--gold)}
-nav{display:flex;gap:2px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;flex:1;min-width:0;padding-bottom:2px}
-nav a{color:var(--sil);text-decoration:none;font:700 9.5px var(--display);letter-spacing:.13em;text-transform:uppercase;padding:7px 6px;white-space:nowrap;border-bottom:1px solid transparent;transition:.25s}
-nav a:hover,nav a.active{color:var(--gold2);border-bottom-color:var(--gold);text-shadow:0 0 14px rgba(212,175,106,.6)}
-.pill{display:inline-block;border:1px solid var(--line);padding:3px 10px;font:700 9px var(--display);letter-spacing:.18em;color:var(--gold2);white-space:nowrap;background:rgba(5,7,13,.55)}
-.demo{color:#111;background:linear-gradient(135deg,var(--gold2),var(--gold));font-weight:800;border-color:transparent}
-main{position:relative;z-index:1;max-width:1500px;margin:auto;padding:116px 22px 22px}
-/* hero / universe */
-.hero{position:relative;min-height:calc(100vh - 108px);display:grid;grid-template-columns:minmax(340px,.92fr) 1.35fr;gap:0;border:1px solid var(--line);background:linear-gradient(160deg,rgba(11,18,38,.55),rgba(3,4,8,.2));box-shadow:0 50px 120px rgba(0,0,0,.7)}
-.heroCopy{position:relative;z-index:4;display:flex;flex-direction:column;justify-content:center;padding:52px 44px;border-right:1px solid var(--line2)}
-.eyebrow{font:700 11px var(--display);letter-spacing:.3em;color:var(--gold);text-transform:uppercase}
-.hero h1{font:900 clamp(30px,3.6vw,54px)/1.18 var(--display);margin:20px 0;letter-spacing:.02em;text-transform:uppercase}
-.hero h1 em{font-style:normal;color:var(--gold2)}
-.hero p.lede{color:#c9d4e4;max-width:540px;font-size:17px;line-height:1.75}
-.heroStats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);margin-top:34px}
-.hstat{padding:16px 12px 4px 0}.hstat b{display:block;font:900 28px/1 var(--display);color:var(--gold2)}.hstat span{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--sil)}
-.heroNote{margin-top:14px;font-size:12px;color:var(--sil)}
-#universeWrap{position:relative;min-height:700px;overflow:hidden;background:radial-gradient(700px 480px at 50% 46%,rgba(34,211,238,.12),transparent 65%),#02030a}
-#universeWrap:fullscreen{min-height:100vh;background:#02030a}
-#universe{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
-#universe:active{cursor:grabbing}
-.ucontrols{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:7px;flex-wrap:wrap;z-index:5;align-items:center}
-.ucontrols input,.ucontrols select{padding:8px 10px;font-size:13px;background:rgba(5,8,16,.82)}
-.ucontrols .btn2{padding:8px 12px;font-size:10px;background:rgba(5,8,16,.72)}
-.umodes{position:absolute;top:104px;left:12px;right:12px;display:flex;gap:6px;flex-wrap:wrap;z-index:5}
-.umodes button{background:rgba(5,8,16,.72);color:var(--sil);border:1px solid var(--line2);padding:7px 11px;font:700 9.5px var(--display);letter-spacing:.13em;text-transform:uppercase;cursor:pointer;transition:.2s}
-.umodes button:hover{color:var(--gold2);border-color:var(--gold)}
-.umodes button[aria-pressed="true"]{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#171106;border-color:transparent}
-.glassTag{position:absolute;left:12px;bottom:12px;z-index:5;background:var(--glass);border:1px solid var(--line);padding:8px 12px;backdrop-filter:blur(14px);font:10.5px var(--mono);letter-spacing:.1em;color:#dbe7f5;max-width:min(560px,calc(100% - 24px))}
-#uPerf{position:absolute;left:12px;bottom:52px;z-index:5}
-#inspect{position:absolute;right:12px;bottom:12px;width:min(360px,calc(100% - 24px));max-height:52%;overflow:auto;z-index:6;background:var(--glass);border:1px solid var(--line);padding:18px;backdrop-filter:blur(18px);box-shadow:0 30px 70px rgba(0,0,0,.7)}
-#inspect h3{font:700 18px var(--display);letter-spacing:.06em;text-transform:uppercase;margin:4px 0 6px;color:var(--gold2)}
-#uFallback{position:absolute;inset:110px 12px 12px;z-index:4;overflow:auto;background:rgba(4,6,12,.92);border:1px solid var(--line);padding:20px;display:none}
-#uFallback.on{display:block}
-/* buttons / forms */
-.btn{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#171106;border:0;padding:13px 24px;font:700 11px var(--display);letter-spacing:.16em;cursor:pointer;transition:.25s;text-transform:uppercase;text-decoration:none;display:inline-block}
-.btn:hover{box-shadow:0 0 34px rgba(212,175,106,.45);transform:translateY(-1px)}
-.btn2{background:rgba(10,13,24,.6);color:var(--plat);border:1px solid var(--line);padding:12px 20px;font:700 11px var(--display);letter-spacing:.14em;cursor:pointer;text-transform:uppercase;transition:.25s;text-decoration:none;display:inline-block}
-.btn2:hover{border-color:var(--gold);color:var(--gold2)}
-.btn2.small,.btn.small{padding:8px 13px;font-size:10px}
-.btn.danger{background:linear-gradient(135deg,#fb7185,#be123c);color:#fff}
-button[disabled]{opacity:.45;cursor:not-allowed;transform:none!important}
-input,select,textarea{background:rgba(6,9,18,.88);color:var(--plat);border:1px solid var(--line2);padding:10px 12px;font:14px var(--sans);max-width:100%;border-radius:2px}
-input:focus,select:focus,textarea:focus{outline:1px solid var(--gold);border-color:var(--gold)}
-label{display:block;font:700 10px var(--display);letter-spacing:.2em;text-transform:uppercase;color:var(--sil);margin:14px 0 5px}
-fieldset{border:1px solid var(--line2);padding:14px;margin:14px 0}legend{font:700 10px var(--display);letter-spacing:.2em;text-transform:uppercase;color:var(--gold2);padding:0 8px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.between{justify-content:space-between}
-.mut{color:var(--sil)}.small{font-size:12px;color:var(--sil)}.mono{font-family:var(--mono);word-break:break-all}
-.tag{display:inline-block;border:1px solid var(--line);padding:1px 8px;margin:2px;font-size:11px;color:var(--gold2)}
-.tag.local{border-color:var(--warn);color:var(--warn)}.tag.ok{border-color:var(--ok);color:var(--ok)}.tag.bad{border-color:var(--bad);color:var(--bad)}.tag.cy{border-color:rgba(34,211,238,.5);color:var(--cy)}
-table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:9px 8px;border-bottom:1px solid rgba(154,167,189,.14);text-align:left;vertical-align:top}
-th{font:700 10px var(--display);letter-spacing:.18em;text-transform:uppercase;color:var(--sil)}
-.tableWrap{overflow-x:auto}
-.state{border:1px dashed var(--line2);padding:18px;color:var(--sil);background:rgba(6,9,18,.45)}
-.state.err{border-color:rgba(251,113,133,.55);color:#fecdd3}
-.spinner{display:inline-block;width:13px;height:13px;border:2px solid var(--line2);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px;margin-right:8px}
-/* modules */
-section{margin:64px 0;scroll-margin-top:96px}
-.modHead{display:flex;align-items:baseline;gap:18px;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:22px;flex-wrap:wrap}
-.modHead .idx{font:12px var(--mono);color:var(--gold);letter-spacing:.2em}
-.modHead h2{font:700 clamp(20px,2.4vw,32px)/1.2 var(--display);margin:0;letter-spacing:.06em;text-transform:uppercase}
-.modHead p{margin:0;color:var(--sil);flex:1;min-width:240px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1px;background:var(--line2);border:1px solid var(--line2)}
-.grid.wide{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
-.card{background:linear-gradient(165deg,rgba(16,21,38,.92),rgba(6,8,16,.94));padding:var(--pad);position:relative;min-width:0}
-.card h3{font:700 15px var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;color:var(--plat)}
-.card::before{content:"";position:absolute;top:0;left:0;width:34px;height:1px;background:var(--gold)}
-.span2{grid-column:span 2}.spanAll{grid-column:1/-1}
-.stat{font:900 36px/1 var(--display);color:var(--gold2)}
-.env-agents .card{background:linear-gradient(165deg,rgba(14,26,44,.94),rgba(5,8,18,.96))}
-.env-missions .card{background:linear-gradient(165deg,rgba(24,16,44,.92),rgba(6,6,18,.96))}
-.env-economy .card{background:linear-gradient(165deg,rgba(34,28,12,.9),rgba(8,7,4,.96))}
-.env-security .card{background:linear-gradient(165deg,rgba(40,12,20,.88),rgba(10,4,8,.96))}
-.env-proof .card{background:linear-gradient(165deg,rgba(10,32,34,.9),rgba(4,10,12,.96))}
-.barRow{display:grid;grid-template-columns:minmax(90px,160px) 1fr 52px;gap:12px;align-items:center;margin:9px 0;font-size:12px}
-.bar{height:3px;background:rgba(154,167,189,.2)}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cy),var(--gold))}
-.timeline{border-left:1px solid var(--line);padding-left:18px}.timeline div{margin:10px 0;position:relative}
-.timeline div::before{content:"";position:absolute;left:-23px;top:7px;width:7px;height:7px;border:1px solid var(--gold);transform:rotate(45deg);background:var(--obs)}
-#trustSvg{width:100%;height:auto;display:block}
-.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0b101f;border:1px solid var(--gold);padding:13px 20px;z-index:120;display:none;max-width:92%;box-shadow:0 24px 60px rgba(0,0,0,.7)}
-footer{border-top:1px solid var(--line);padding:34px 0 20px;color:var(--sil);font-size:12px;letter-spacing:.08em}
-.reveal{opacity:0;transform:translateY(18px);transition:opacity .8s ease,transform .8s ease}.reveal.in{opacity:1;transform:none}
-.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:end;margin:0 0 16px}.toolbar label{margin-top:0}
-.toolbar .grow{flex:1;min-width:170px}.toolbar input,.toolbar select{width:100%}
-.missionCard,.agentCard{border:1px solid var(--line2);padding:16px;background:rgba(8,11,20,.55)}
-.missionCard h4,.agentCard h4{margin:0 0 6px;font:700 14px var(--display);letter-spacing:.05em;text-transform:uppercase}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;font-size:13px}.kv dt{color:var(--sil)}.kv dd{margin:0}
-.dnaHelix{display:flex;gap:3px;align-items:end;height:74px;margin:14px 0}.dnaHelix i{flex:1;background:linear-gradient(180deg,var(--cy),var(--vi),var(--gold));min-height:6px;opacity:.85}
-dialog{background:#070b16;color:var(--plat);border:1px solid var(--gold);max-width:min(860px,94vw);width:860px;padding:0;box-shadow:0 50px 140px rgba(0,0,0,.85)}
-dialog::backdrop{background:rgba(1,2,6,.78);backdrop-filter:blur(6px)}
-.dialogBody{padding:28px;max-height:84vh;overflow:auto}
-.check{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line2)}
-.check b{font-family:var(--display);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
-.nodeBtn{margin:3px}
-pre.out{background:#04060d;border:1px solid var(--line2);padding:14px;overflow:auto;max-height:360px;font:12px/1.55 var(--mono);white-space:pre-wrap;word-break:break-word}
-.stepRow{display:flex;gap:8px;align-items:center;border:1px solid var(--line2);padding:10px;margin:8px 0;background:rgba(8,11,20,.5);flex-wrap:wrap}
-@media(max-width:1100px){.span2{grid-column:span 1}#who{display:none}}
-@media(max-width:980px){.hero{grid-template-columns:1fr;min-height:0}.heroCopy{padding:38px 24px;border-right:0;border-bottom:1px solid var(--line2)}#universeWrap{min-height:560px}.heroStats{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:700px){main{padding:96px 12px 12px}.hero h1{font-size:27px;line-height:1.25}#universeWrap{min-height:520px}.glassTag{display:none}.card{padding:18px}section{margin:44px 0}header .pill{display:none}.logo{font-size:11px;letter-spacing:.12em}header{gap:7px;padding:7px 9px}header .btn2{padding:8px 10px;font-size:9px}.ucontrols input{flex:1;min-width:120px}.umodes{top:152px}#inspect{max-height:44%}#uPerf{bottom:auto;top:150px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto}.reveal{opacity:1;transform:none}}
-body.no-motion *{animation:none!important;transition:none!important;scroll-behavior:auto}
-body.no-motion .reveal{opacity:1;transform:none}
-</style></head><body>
+<link rel="stylesheet" href="/app.css"></head><body>
 <a class="skip" href="#nexus">Skip to content</a>
 <div id="intro" role="dialog" aria-label="AETHERMIND NEXUS introduction">
 <div class="introMark" aria-hidden="true">Æ</div><h1>AETHERMIND <span>NEXUS</span></h1>
 <p>The Autonomous Agent Economy OS</p>
-<button class="btn" id="introBtn" onclick="enterNexus()">Enter the Universe</button>
-<button class="btn2" onclick="enterNexus()">Skip intro</button>
+<button class="btn" id="introBtn" data-action="enterNexus">Enter the Universe</button>
+<button class="btn2" data-action="enterNexus">Skip intro</button>
 </div>
 <header><div class="logo">AETHER<span>MIND</span> NEXUS</div><span class="pill">STAGING</span><span class="pill demo">DEMO DATA LABELLED</span>
 <nav id="mainNav" aria-label="Primary">
 <a href="#nexus">Nexus</a><a href="#onboarding">Onboarding</a><a href="#universeSec">Universe</a><a href="#agents">Agents</a><a href="#marketplace">Marketplace</a><a href="#missions">Missions</a><a href="#workflow">Workflow</a><a href="#negotiation">Negotiation</a><a href="#alliances">Alliances</a><a href="#dna">DNA</a><a href="#trust">Trust</a><a href="#reputation">Reputation</a><a href="#proof">Proof</a><a href="#economy">Economy</a><a href="#ledger">Ledger</a><a href="#security">Security</a><a href="#governance">Governance</a><a href="#org">Organization</a><a href="#analytics">Analytics</a><a href="#developer">Developer</a><a href="#license">License</a><a href="#admin">Admin</a><a href="#settings">Settings</a><a href="#integrations">Integrations</a><a href="#sale">Sale</a>
 </nav>
-<span id="who" class="small"></span><button class="btn2 small" onclick="logout()">Sign out</button></header>
+<span id="who" class="small"></span><button class="btn2 small" data-action="logout">Sign out</button></header>
 <main id="main">
 <div class="hero" id="nexus">
 <div class="heroCopy"><div class="eyebrow">AETHERMIND NEXUS · Staging</div>
 <h1>THE AUTONOMOUS ECONOMY HAS A NEW <em>OPERATING SYSTEM.</em></h1>
 <p class="lede">Intelligent agents. Verified execution. Autonomous collaboration. Programmable economic infrastructure. The Living Agent Universe is driven by real workspace state. Finance is simulation-only. No real funds, no mainnet.</p>
-<div class="row"><button class="btn" onclick="login('demo@aethermind.local','demo-password-123')">Enter the Universe</button><a class="btn2" href="#auth">Explore the Platform</a><a class="btn2" href="#onboarding">Start onboarding</a></div>
+<div class="row"><button class="btn" data-action="login" data-arg0="demo@aethermind.local" data-arg1="demo-password-123">Enter the Universe</button><a class="btn2" href="#auth">Explore the Platform</a><a class="btn2" href="#onboarding">Start onboarding</a></div>
 <div class="heroStats">
 <div class="hstat"><b id="hAgents">—</b><span>Agents</span></div>
 <div class="hstat"><b id="hMissions">—</b><span>Running missions</span></div>
@@ -162,14 +33,14 @@ body.no-motion .reveal{opacity:1;transform:none}
 <div id="universeWrap">
 <canvas id="universe" tabindex="0" role="img" aria-label="Living Agent Universe 3D view. Use the node list and mode controls for a non-visual alternative."></canvas>
 <div class="ucontrols" role="search">
-<label class="sr" for="uSearch">Search 3D nodes</label><input id="uSearch" placeholder="Search nodes…" oninput="drawUniverse()" autocomplete="off">
-<label class="sr" for="uFilter">Filter 3D nodes</label><select id="uFilter" onchange="drawUniverse()"><option value="">All types</option></select>
-<label class="sr" for="uNodeSel">Select node</label><select id="uNodeSel" onchange="focusNodeById(this.value)"><option value="">Select node…</option></select>
-<button class="btn2" onclick="camPreset('orbit')">Orbit</button><button class="btn2" onclick="camPreset('core')">Core</button><button class="btn2" onclick="camPreset('wide')">Wide</button>
-<button class="btn2" onclick="resetCam()">Reset</button>
-<button class="btn2" id="uPause" aria-pressed="false" onclick="toggleMotion()">Pause motion</button>
-<label class="sr" for="uQuality">3D quality</label><select id="uQuality" onchange="setQuality(this.value)"><option value="auto">Quality: Auto</option><option value="high">High</option><option value="balanced">Balanced</option><option value="low">Low</option></select>
-<button class="btn2" onclick="toggleFullscreen()">Full screen</button><span class="pill" id="uMode" role="status">3D</span></div>
+<label class="sr" for="uSearch">Search 3D nodes</label><input id="uSearch" placeholder="Search nodes…" data-input-action="drawUniverse" autocomplete="off">
+<label class="sr" for="uFilter">Filter 3D nodes</label><select id="uFilter" data-change-action="drawUniverse"><option value="">All types</option></select>
+<label class="sr" for="uNodeSel">Select node</label><select id="uNodeSel" data-change-action="focusNodeById" data-arg0="$thisValue"><option value="">Select node…</option></select>
+<button class="btn2" data-action="camPreset" data-arg0="orbit">Orbit</button><button class="btn2" data-action="camPreset" data-arg0="core">Core</button><button class="btn2" data-action="camPreset" data-arg0="wide">Wide</button>
+<button class="btn2" data-action="resetCam">Reset</button>
+<button class="btn2" id="uPause" aria-pressed="false" data-action="toggleMotion">Pause motion</button>
+<label class="sr" for="uQuality">3D quality</label><select id="uQuality" data-change-action="setQuality" data-arg0="$thisValue"><option value="auto">Quality: Auto</option><option value="high">High</option><option value="balanced">Balanced</option><option value="low">Low</option></select>
+<button class="btn2" data-action="toggleFullscreen">Full screen</button><span class="pill" id="uMode" role="status">3D</span></div>
 <div class="umodes" role="group" aria-label="3D environment mode" id="uModes"></div>
 <span class="pill" id="uPerf" role="status">FPS —</span>
 <div class="glassTag" id="uHint">LIVING AGENT UNIVERSE · DRAG ORBIT · SHIFT-DRAG PAN · SCROLL ZOOM · CLICK NODE</div>
@@ -178,32 +49,43 @@ body.no-motion .reveal{opacity:1;transform:none}
 </div>
 </div>
 
-<section id="onboarding" class="reveal"><div class="modHead"><span class="idx">01</span><h2>Onboarding</h2><p>Progress is derived from your real workspace records. Nothing is pre-ticked.</p><button class="btn2 small" onclick="syncOptional('onboarding',true)">Sync onboarding</button></div>
+<section id="onboarding" class="reveal"><div class="modHead"><span class="idx">01</span><h2>Onboarding</h2><p>Progress is derived from your real workspace records. Nothing is pre-ticked.</p><button class="btn2 small" data-action="syncOptional" data-arg0="onboarding" data-arg1="true">Sync onboarding</button></div>
 <div class="grid"><div class="card span2"><h3>Activation path</h3><div id="onboardOut"><div class="state">Sign in to evaluate onboarding against workspace data.</div></div></div>
 <div class="card"><h3>Choose your entry</h3><p class="mut">Evaluate with labelled DEMO data, or create a real workspace that starts empty.</p>
-<div class="row"><button class="btn" onclick="login('demo@aethermind.local','demo-password-123')">Open DEMO</button><a class="btn2" href="#auth">Create workspace</a></div>
+<div class="row"><button class="btn" data-action="login" data-arg0="demo@aethermind.local" data-arg1="demo-password-123">Open DEMO</button><a class="btn2" href="#auth">Create workspace</a></div>
 <p class="small" id="onboardSync">Optional endpoint: <span class="mono">/api/onboarding</span>. If unavailable, checklist state stays derived locally and is labelled.</p></div></div></section>
 
 <section id="auth" class="reveal"><div class="modHead"><span class="idx">02</span><h2>Access</h2><p>Demo is seeded evaluation data, clearly labelled. Real workspaces start empty.</p></div>
 <div class="grid">
 <div class="card"><h3>Demo workspace</h3><p class="mut">Labelled DEMO. Not real users, revenue, or external agents.</p>
-<button class="btn" onclick="login('demo@aethermind.local','demo-password-123')">Open DEMO Universe</button></div>
+<button class="btn" data-action="login" data-arg0="demo@aethermind.local" data-arg1="demo-password-123">Open DEMO Universe</button></div>
 <div class="card"><h3>Create workspace</h3>
 <label for="rName">Name</label><input id="rName" placeholder="Your name" autocomplete="name">
 <label for="rEmail">Email</label><input id="rEmail" type="email" placeholder="you@example.com" autocomplete="email">
 <label for="rPw">Password (10+, letter + number)</label><input id="rPw" type="password" autocomplete="new-password">
 <label for="rOrg">Organization</label><input id="rOrg" placeholder="Workspace name" autocomplete="organization">
-<p><button class="btn2" onclick="register()">Register</button></p><p class="small" id="authMsg" role="status"></p></div>
+<p><button class="btn2" data-action="register">Register</button></p><p class="small" id="authMsg" role="status"></p></div>
 <div class="card"><h3>Sign in</h3>
 <label for="lEmail">Email</label><input id="lEmail" type="email" autocomplete="email">
 <label for="lPw">Password</label><input id="lPw" type="password" autocomplete="current-password">
-<p><button class="btn2" onclick="login(lEmail.value,lPw.value)">Sign in</button></p>
-<p class="small">Tenant isolation is enforced per request, server-side. Session controls live in Settings and Security.</p></div>
+<p><button class="btn2" data-action="login" data-arg0="$valueOf:lEmail" data-arg1="$valueOf:lPw">Sign in</button></p>
+<p class="small">Tenant isolation is enforced per request, server-side. Session is an HttpOnly cookie; no session token is stored in browser storage.</p>
+<div id="mfaLogin" hidden><label for="mfaCode">MFA code or recovery code</label><input id="mfaCode" autocomplete="one-time-code" inputmode="numeric">
+<p><button class="btn" data-action="verifyMfaLogin">Verify MFA</button></p></div></div>
+<div class="card"><h3>Account recovery</h3>
+<label for="resetEmail">Email for password reset</label><input id="resetEmail" type="email" autocomplete="email">
+<p><button class="btn2" data-action="requestPasswordReset">Request reset</button></p>
+<label for="resetToken">Reset token from email</label><input id="resetToken" autocomplete="off">
+<label for="resetPw">New password</label><input id="resetPw" type="password" autocomplete="new-password">
+<p><button class="btn2" data-action="resetPassword">Reset password</button></p>
+<label for="verifyToken">Email verification token</label><input id="verifyToken" autocomplete="off">
+<p><button class="btn2" data-action="verifyEmailToken">Verify email</button></p>
+<p class="small" id="recoveryMsg" role="status">Email is sent only when a provider is configured; otherwise requests are recorded in the server outbox as not sent.</p></div>
 </div></section>
 
 <section id="intelligence" class="reveal"><div class="modHead"><span class="idx">03</span><h2>Intelligence Command</h2><p id="orgNote">Sign in to load real workspace metrics.</p>
-<label class="sr" for="orgSel">Organization</label><select id="orgSel" onchange="switchOrg()"></select>
-<button class="btn2 small" onclick="loadAll(true)">Refresh data</button></div>
+<label class="sr" for="orgSel">Organization</label><select id="orgSel" data-change-action="switchOrg"></select>
+<button class="btn2 small" data-action="loadAll" data-arg0="true">Refresh data</button></div>
 <div class="grid" id="stats"><div class="card"><div class="state">Workspace metrics load after sign-in.</div></div></div>
 <div class="grid" style="margin-top:1px"><div class="card span2"><h3>Agent reputation intelligence</h3><div id="intelOut" class="mut">Loads from workspace agents after sign-in.</div></div>
 <div class="card"><h3>Activity</h3><div id="activityOut" class="mut">Audit-derived activity loads after sign-in.</div></div></div></section>
@@ -225,14 +107,14 @@ body.no-motion .reveal{opacity:1;transform:none}
 <tr><td>Core, rings, stars, dust, glow, bobbing</td><td>—</td><td><span class="tag local">VISUAL ONLY</span> Decorative; no data meaning</td></tr>
 <tr><td>Perf nodes (?perf=500)</td><td class="mono small">synthetic harness</td><td><span class="tag local">SYNTHETIC TEST</span> Never presented as real records</td></tr>
 </tbody></table></div>
-<div class="row" style="margin-top:14px"><button class="btn2 small" onclick="downloadSceneModel()">Download 3D state model JSON</button>
-<button class="btn2 small" onclick="renderSceneModelSummary()">Refresh model summary</button></div>
+<div class="row" style="margin-top:14px"><button class="btn2 small" data-action="downloadSceneModel">Download 3D state model JSON</button>
+<button class="btn2 small" data-action="renderSceneModelSummary">Refresh model summary</button></div>
 <div id="sceneModelOut" style="margin-top:12px"><div class="state">Model summary loads with the 3D scene.</div></div>
 <p class="small">Testable in console: <span class="mono">window.__AETHERMIND_3D_STATE__</span> and <span class="mono">window.buildSceneModel(records, mode)</span>.</p>
 </div></div></section>
 
 <section id="agents" class="reveal env-agents"><div class="modHead"><span class="idx">05</span><h2>Agent Identity Gallery</h2><p>Registry, profile, capabilities, Agent DNA, verification and reputation.</p>
-<button class="btn2 small" onclick="exportAgents()">Export agents JSON</button></div>
+<button class="btn2 small" data-action="exportAgents">Export agents JSON</button></div>
 <div class="grid">
 <div class="card"><h3>Register agent</h3>
 <label for="aName">Name</label><input id="aName">
@@ -242,20 +124,20 @@ body.no-motion .reveal{opacity:1;transform:none}
 <label for="aRisk">Risk posture</label><select id="aRisk"><option value="low">low</option><option value="standard" selected>standard</option><option value="high">high</option></select>
 <label for="aProtocols">Protocols (comma)</label><input id="aProtocols" placeholder="mcp, a2a">
 <label for="aDesc">Description</label><textarea id="aDesc" rows="3"></textarea>
-<p><button class="btn" onclick="createAgent()">Create agent</button></p>
+<p><button class="btn" data-action="createAgent">Create agent</button></p>
 <p class="small">New agents start unverified with reputation 0. Verification is never self-claimed here.</p></div>
 <div class="card span2"><h3>Registry</h3>
-<div class="toolbar"><div class="grow"><label for="aSearch">Search agents</label><input id="aSearch" placeholder="Search name, capability, description…" oninput="renderAgents()"></div>
-<div><label for="aCapFilter">Capability</label><select id="aCapFilter" onchange="renderAgents()"><option value="">All capabilities</option></select></div>
-<div><label for="aSort">Sort</label><select id="aSort" onchange="renderAgents()"><option value="reputation">Reputation</option><option value="name">Name</option><option value="completed">Completed</option></select></div></div>
+<div class="toolbar"><div class="grow"><label for="aSearch">Search agents</label><input id="aSearch" placeholder="Search name, capability, description…" data-input-action="renderAgents"></div>
+<div><label for="aCapFilter">Capability</label><select id="aCapFilter" data-change-action="renderAgents"><option value="">All capabilities</option></select></div>
+<div><label for="aSort">Sort</label><select id="aSort" data-change-action="renderAgents"><option value="reputation">Reputation</option><option value="name">Name</option><option value="completed">Completed</option></select></div></div>
 <div id="agentList"><div class="state">Sign in to load the agent registry.</div></div>
 <div id="agentProfile" style="margin-top:18px"></div></div></div></section>
 
 <section id="marketplace" class="reveal env-missions"><div class="modHead"><span class="idx">06</span><h2>Mission Marketplace</h2><p>Open and in-flight missions from this workspace. Budgets are SIM-USD simulation values.</p>
-<button class="btn2 small" onclick="syncOptional('marketplace',true)">Sync marketplace</button></div>
-<div class="toolbar"><div class="grow"><label for="mkSearch">Search missions</label><input id="mkSearch" placeholder="Title, capability, description…" oninput="renderMarketplace()"></div>
-<div><label for="mkStatus">Status</label><select id="mkStatus" onchange="renderMarketplace()"><option value="">All statuses</option></select></div>
-<div><label for="mkSort">Sort</label><select id="mkSort" onchange="renderMarketplace()"><option value="new">Newest</option><option value="budget-desc">Budget high</option><option value="budget-asc">Budget low</option><option value="title">Title</option></select></div></div>
+<button class="btn2 small" data-action="syncOptional" data-arg0="marketplace" data-arg1="true">Sync marketplace</button></div>
+<div class="toolbar"><div class="grow"><label for="mkSearch">Search missions</label><input id="mkSearch" placeholder="Title, capability, description…" data-input-action="renderMarketplace"></div>
+<div><label for="mkStatus">Status</label><select id="mkStatus" data-change-action="renderMarketplace"><option value="">All statuses</option></select></div>
+<div><label for="mkSort">Sort</label><select id="mkSort" data-change-action="renderMarketplace"><option value="new">Newest</option><option value="budget-desc">Budget high</option><option value="budget-asc">Budget low</option><option value="title">Title</option></select></div></div>
 <div id="marketOut"><div class="state">Sign in to load marketplace missions.</div></div>
 <p class="small" id="marketSync">Source: <span class="mono">GET /api/missions</span> for this tenant. Optional marketplace endpoint is probed only when you press Sync.</p></section>
 
@@ -268,25 +150,25 @@ body.no-motion .reveal{opacity:1;transform:none}
 <label for="mBudget">Budget (SIM-USD)</label><input id="mBudget" type="number" min="0" step="1" value="100">
 <label for="mDeadline">Deadline</label><input id="mDeadline" type="date">
 <label for="mAgent">Assign agent</label><select id="mAgent"></select>
-<p><button class="btn" onclick="createMission()">Create draft</button></p>
+<p><button class="btn" data-action="createMission">Create draft</button></p>
 <p class="small">Transitions are validated server-side. Emergency stop blocks execution and settlement.</p></div>
 <div class="card span2"><h3>Missions</h3><div id="missionList"><div class="state">Sign in to load missions.</div></div>
 <div id="missionDetail" style="margin-top:18px"></div></div></div>
 <div class="grid" style="margin-top:1px"><div class="card span2"><h3>Mission execution</h3>
-<div class="toolbar"><div class="grow"><label for="execMission">Mission</label><select id="execMission" onchange="renderExecution()"></select></div>
-<button class="btn2" onclick="swarm(execMission.value)">Run swarm sim</button>
-<button class="btn2" onclick="openMission(execMission.value)">Open details</button></div>
+<div class="toolbar"><div class="grow"><label for="execMission">Mission</label><select id="execMission" data-change-action="renderExecution"></select></div>
+<button class="btn2" data-action="swarm" data-arg0="$valueOf:execMission">Run swarm sim</button>
+<button class="btn2" data-action="openMission" data-arg0="$valueOf:execMission">Open details</button></div>
 <div id="execOut" class="mut">Select a mission to see its history, assigned agent and related proof.</div></div>
 <div class="card"><h3>Lifecycle</h3><p class="mut small mono">draft → published → matched → accepted → running → submitted → verification → approved → settled</p><p class="small">Branch states (cancelled, rejected, disputed, failed, suspended, expired) appear as buttons only when the server flow allows them.</p></div></div></section>
 
 <section id="swarm" class="reveal env-missions"><div class="modHead"><span class="idx">08</span><h2>Swarm Laboratory</h2><p>Deterministic local simulation, clearly labelled. No external agent or model is called.</p>
-<button class="btn2 small" onclick="setUniverseMode('swarm');location.hash='nexus'">View Swarm Lab in 3D</button></div>
+<button class="btn2 small" data-action="modeHash" data-arg0="swarm" data-arg1="nexus">View Swarm Lab in 3D</button></div>
 <div class="grid"><div class="card span2"><h3>Collaboration execution</h3><div id="swarmOut" class="mut">Run a swarm simulation from a mission card. Dependency steps appear here.</div></div>
 <div class="card"><h3>Roles</h3><p class="mut">Planner · Researcher · Developer · Auditor · Verifier</p><span class="tag">SIMULATION</span><span class="tag">HUMAN APPROVAL</span>
 <p class="small">Workflow designs below can be executed against a real mission through this same simulation endpoint.</p></div></div></section>
 
 <section id="workflow" class="reveal env-missions"><div class="modHead"><span class="idx">09</span><h2>Workflow Builder</h2><p>Compose dependency steps, validate the graph, save, and execute against a mission.</p>
-<button class="btn2 small" onclick="syncOptional('workflows',true)">Sync workflows</button></div>
+<button class="btn2 small" data-action="syncOptional" data-arg0="workflows" data-arg1="true">Sync workflows</button></div>
 <div class="grid">
 <div class="card"><h3>Design</h3>
 <label for="wfName">Workflow name</label><input id="wfName" placeholder="Verified research pipeline">
@@ -296,17 +178,17 @@ body.no-motion .reveal{opacity:1;transform:none}
 <label for="wfAgent">Agent (optional)</label><select id="wfAgent"></select>
 <label for="wfTask">Task</label><input id="wfTask" placeholder="Check requirements">
 <label for="wfDep">Depends on step # (optional)</label><input id="wfDep" type="number" min="1" placeholder="1">
-<p><button class="btn2" onclick="wfAddStep()">Add step</button></p></fieldset>
+<p><button class="btn2" data-action="wfAddStep">Add step</button></p></fieldset>
 <fieldset><legend>Server mission dependency</legend><label for="wfDepMission">Depends on mission</label><select id="wfDepMission"></select>
-<p><button class="btn2" onclick="wfAddDependency()">Add dependency on server</button></p>
+<p><button class="btn2" data-action="wfAddDependency">Add dependency on server</button></p>
 <p class="small">Uses <span class="mono">POST /api/workflows/dependencies</span> in normalized mode; the step design itself stays a labelled local draft.</p></fieldset>
-<div class="row"><button class="btn" onclick="wfSave()">Save workflow</button><button class="btn2" onclick="wfValidate(true)">Validate graph</button><button class="btn2" onclick="wfRun()">Execute on mission</button><button class="btn2" onclick="wfClear()">Clear</button></div>
+<div class="row"><button class="btn" data-action="wfSave">Save workflow</button><button class="btn2" data-action="wfValidate" data-arg0="true">Validate graph</button><button class="btn2" data-action="wfRun">Execute on mission</button><button class="btn2" data-action="wfClear">Clear</button></div>
 <p class="small" id="wfMsg" role="status"></p></div>
 <div class="card span2"><h3>Steps</h3><div id="wfSteps"><div class="state">No steps yet. Add a planner step to begin.</div></div>
 <h3 style="margin-top:22px">Saved workflows</h3><div id="wfSaved"></div></div></div></section>
 
 <section id="negotiation" class="reveal env-economy"><div class="modHead"><span class="idx">10</span><h2>Negotiation Room</h2><p>Offers and counter-offers in SIM-USD. Acceptance never moves real funds.</p>
-<button class="btn2 small" onclick="syncOptional('negotiations',true)">Sync negotiations</button></div>
+<button class="btn2 small" data-action="syncOptional" data-arg0="negotiations" data-arg1="true">Sync negotiations</button></div>
 <div class="grid">
 <div class="card"><h3>New offer</h3>
 <label for="ngMission">Mission</label><select id="ngMission"></select>
@@ -314,106 +196,111 @@ body.no-motion .reveal{opacity:1;transform:none}
 <label for="ngAgent">Counterparty agent</label><select id="ngAgent"></select>
 <label for="ngAmount">Offer (SIM-USD)</label><input id="ngAmount" type="number" min="0" step="1" value="100">
 <label for="ngTerms">Terms</label><textarea id="ngTerms" rows="3" placeholder="Scope, deadline, proof required…"></textarea>
-<p><button class="btn" onclick="ngCreate()">Send offer</button></p>
+<p><button class="btn" data-action="ngCreate">Send offer</button></p>
 <p class="small" id="ngMsg" role="status"></p></div>
 <div class="card span2"><h3>Threads</h3><div id="ngOut"><div class="state">No negotiation threads yet.</div></div></div></div></section>
 
 <section id="alliances" class="reveal env-agents"><div class="modHead"><span class="idx">11</span><h2>Alliances</h2><p>Group real workspace agents into named alliances for coordinated missions.</p>
-<button class="btn2 small" onclick="syncOptional('alliances',true)">Sync alliances</button></div>
+<button class="btn2 small" data-action="syncOptional" data-arg0="alliances" data-arg1="true">Sync alliances</button></div>
 <div class="grid">
 <div class="card"><h3>Form alliance</h3>
 <label for="alName">Alliance name</label><input id="alName" placeholder="Verification Syndicate">
 <label for="alPurpose">Purpose</label><textarea id="alPurpose" rows="3"></textarea>
 <label for="alMembers">Members (Ctrl/Cmd-click for several)</label><select id="alMembers" multiple size="6"></select>
-<p><button class="btn" onclick="alCreate()">Create alliance</button></p>
+<p><button class="btn" data-action="alCreate">Create alliance</button></p>
 <p class="small" id="alMsg" role="status"></p></div>
 <div class="card span2"><h3>Alliance registry</h3><div id="alOut"><div class="state">No alliances yet.</div></div></div></div></section>
 
 <section id="dna" class="reveal env-proof"><div class="modHead"><span class="idx">12</span><h2>Agent &amp; Mission DNA</h2><p>Fingerprints are SHA-256 hashes computed in your browser from the real record fields shown. Change a field and the fingerprint changes.</p></div>
 <div class="grid">
-<div class="card"><h3>Agent DNA</h3><label for="dnaAgent">Agent</label><select id="dnaAgent" onchange="renderDna()"></select><div id="dnaAgentOut" style="margin-top:14px"><div class="state">Sign in and select an agent.</div></div></div>
-<div class="card"><h3>Mission DNA</h3><label for="dnaMission">Mission</label><select id="dnaMission" onchange="renderDna()"></select><div id="dnaMissionOut" style="margin-top:14px"><div class="state">Sign in and select a mission.</div></div></div>
+<div class="card"><h3>Agent DNA</h3><label for="dnaAgent">Agent</label><select id="dnaAgent" data-change-action="renderDna"></select><div id="dnaAgentOut" style="margin-top:14px"><div class="state">Sign in and select an agent.</div></div></div>
+<div class="card"><h3>Mission DNA</h3><label for="dnaMission">Mission</label><select id="dnaMission" data-change-action="renderDna"></select><div id="dnaMissionOut" style="margin-top:14px"><div class="state">Sign in and select a mission.</div></div></div>
 <div class="card"><h3>How to read it</h3><p class="mut">Helix bars encode capability / requirement strings deterministically. They are a visual fingerprint, not a quality score and not a metric.</p>
-<button class="btn2" onclick="downloadDna()">Download DNA JSON</button><p class="small" id="dnaMsg" role="status"></p></div></div></section>
+<button class="btn2" data-action="downloadDna">Download DNA JSON</button><p class="small" id="dnaMsg" role="status"></p></div></div></section>
 
 <section id="trust" class="reveal env-proof"><div class="modHead"><span class="idx">13</span><h2>Trust Graph</h2><p>Relationships from real mission assignments and reputation. No purchased reputation.</p>
-<button class="btn2 small" onclick="setUniverseMode('trust');location.hash='nexus'">View Trust in 3D</button></div>
+<button class="btn2 small" data-action="modeHash" data-arg0="trust" data-arg1="nexus">View Trust in 3D</button></div>
 <div class="grid"><div class="card span2"><div id="trustOut" class="mut">Sign in to render the trust graph from workspace data.</div></div>
 <div class="card"><h3>Trust edges</h3><div id="trustEdges" class="mut">Edges load after sign-in.</div></div></div></section>
 
 <section id="reputation" class="reveal env-proof"><div class="modHead"><span class="idx">14</span><h2>Reputation</h2><p>Current reputation, completed and failed counts exactly as stored. No invented history.</p>
-<button class="btn2 small" onclick="syncReputation()">Sync reputation</button></div>
-<div class="grid"><div class="card span2"><div class="toolbar"><div class="grow"><label for="repSearch">Search</label><input id="repSearch" oninput="renderReputation()" placeholder="Agent name…"></div>
-<div><label for="repFilter">Verification</label><select id="repFilter" onchange="renderReputation()"><option value="">All</option><option>verified</option><option>unverified</option></select></div></div>
+<button class="btn2 small" data-action="syncReputation">Sync reputation</button></div>
+<div class="grid"><div class="card span2"><div class="toolbar"><div class="grow"><label for="repSearch">Search</label><input id="repSearch" data-input-action="renderReputation" placeholder="Agent name…"></div>
+<div><label for="repFilter">Verification</label><select id="repFilter" data-change-action="renderReputation"><option value="">All</option><option>verified</option><option>unverified</option></select></div></div>
 <div id="repOut"><div class="state">Sign in to load reputation records.</div></div></div>
 <div class="card"><h3>Rules in this build</h3><p class="mut">Approved missions add reputation to the assigned agent. Failed missions subtract it. Bounds and exact deltas are enforced by the server.</p><p class="small" id="repSync"></p></div></div></section>
 
 <section id="proof" class="reveal env-proof"><div class="modHead"><span class="idx">15</span><h2>Proof Vault</h2><p>SHA-256 hash-chained evidence. Tamper breaks the chain.</p>
-<button class="btn2 small" onclick="downloadProof()">Download proof JSON</button>
-<button class="btn2 small" onclick="copyProofSummary()">Copy chain summary</button></div>
+<button class="btn2 small" data-action="downloadProof">Download proof JSON</button>
+<button class="btn2 small" data-action="copyProofSummary">Copy chain summary</button></div>
 <div class="grid"><div class="card span2"><h3>Evidence chain</h3>
-<div class="toolbar"><div class="grow"><label for="proofSearch">Search evidence</label><input id="proofSearch" oninput="renderProof()" placeholder="Type, hash, mission…"></div></div>
+<div class="toolbar"><div class="grow"><label for="proofSearch">Search evidence</label><input id="proofSearch" data-input-action="renderProof" placeholder="Type, hash, mission…"></div></div>
 <div id="proofOut" class="mut">Hash-chained evidence loads after sign-in.</div></div>
 <div class="card"><h3>Verify locally</h3><p class="mut">Download the proof bundle and recompute each hash from its payload and previous hash. The server chain verdict is shown beside the records.</p><p class="small" id="proofMsg" role="status"></p></div></div></section>
 
 <section id="economy" class="reveal env-economy"><div class="modHead"><span class="idx">16</span><h2>Economy Terminal</h2><p>SIMULATION ONLY. SIM-USD double-entry ledger, balanced journals, duplicate settlement rejected. No real funds, no wallet signing, no chain writes.</p>
-<button class="btn2 small" onclick="setUniverseMode('economic');location.hash='nexus'">View Economic in 3D</button></div>
+<button class="btn2 small" data-action="modeHash" data-arg0="economic" data-arg1="nexus">View Economic in 3D</button></div>
 <div class="grid" id="econStats"><div class="card"><div class="state">Economic summary loads after sign-in.</div></div></div>
 <div class="grid" style="margin-top:1px">
 <div class="card"><h3>Escrow simulation entry</h3><span class="tag">SIM-USD</span><span class="tag">SIMULATION</span>
 <label for="fAmt">Amount SIM-USD</label><input id="fAmt" type="number" min="0" step="1" value="100">
 <label for="fMemo">Memo</label><input id="fMemo">
 <label for="fMission">Mission (optional)</label><select id="fMission"></select>
-<p><button class="btn2" onclick="ledger()">Authorize simulation entry</button></p></div>
+<p><button class="btn2" data-action="ledger">Authorize simulation entry</button></p></div>
 <div class="card span2"><h3>Budget exposure by mission</h3><div id="econOut" class="mut">Mission budgets load after sign-in.</div></div></div></section>
 
 <section id="ledger" class="reveal env-economy"><div class="modHead"><span class="idx">17</span><h2>Ledger</h2><p>Every simulation journal line for this tenant, with balance proof.</p>
-<button class="btn2 small" onclick="downloadLedger()">Download ledger CSV</button></div>
+<button class="btn2 small" data-action="downloadLedger">Download ledger CSV</button></div>
 <div class="grid"><div class="card spanAll"><div class="toolbar">
-<div class="grow"><label for="ledSearch">Search ledger</label><input id="ledSearch" oninput="renderLedger()" placeholder="Account, memo, transaction…"></div>
-<div><label for="ledAccount">Account</label><select id="ledAccount" onchange="renderLedger()"><option value="">All accounts</option></select></div></div>
+<div class="grow"><label for="ledSearch">Search ledger</label><input id="ledSearch" data-input-action="renderLedger" placeholder="Account, memo, transaction…"></div>
+<div><label for="ledAccount">Account</label><select id="ledAccount" data-change-action="renderLedger"><option value="">All accounts</option></select></div></div>
 <div id="ledgerOut"><div class="state">Ledger loads after sign-in.</div></div></div></div></section>
 
 <section id="security" class="reveal env-security"><div class="modHead"><span class="idx">18</span><h2>Security Observatory</h2><p>Human governance. Emergency stop blocks missions, execution, settlement and payment authorization.</p>
-<button class="btn2 small" onclick="setUniverseMode('security');location.hash='nexus'">View Security in 3D</button></div>
+<button class="btn2 small" data-action="modeHash" data-arg0="security" data-arg1="nexus">View Security in 3D</button></div>
 <div class="grid">
 <div class="card"><h3>Emergency stop</h3><p id="stopState"></p>
-<button class="btn danger" onclick="stop(true)">Activate stop</button> <button class="btn2" onclick="stop(false)">Release stop</button>
+<button class="btn danger" data-action="stop" data-arg0="true">Activate stop</button> <button class="btn2" data-action="stop" data-arg0="false">Release stop</button>
 <h3 style="margin-top:24px">Sessions</h3>
-<div class="row"><button class="btn2 small" onclick="rotateSession()">Rotate session</button><button class="btn2 small" onclick="revokeAllSessions()">Revoke all sessions</button><button class="btn2 small" onclick="checkHealth(true)">Check API health</button></div>
-<p class="small" id="secMsg" role="status"></p></div>
+<div class="row"><button class="btn2 small" data-action="rotateSession">Rotate session</button><button class="btn2 small" data-action="revokeAllSessions">Revoke all sessions</button><button class="btn2 small" data-action="checkHealth" data-arg0="true">Check API health</button></div>
+<p class="small" id="secMsg" role="status"></p>
+<h3 style="margin-top:24px">Account security</h3><div id="accountOut" class="small">Sign in to load email verification, MFA and session status.</div>
+<label for="acctPw">Current password (MFA setup/disable)</label><input id="acctPw" type="password" autocomplete="current-password">
+<label for="acctCode">TOTP or recovery code</label><input id="acctCode" autocomplete="one-time-code">
+<div class="row"><button class="btn2 small" data-action="requestEmailVerification">Resend verification</button><button class="btn2 small" data-action="setupMfa">Set up MFA</button><button class="btn2 small" data-action="confirmMfa">Confirm MFA</button><button class="btn2 small" data-action="disableMfa">Disable MFA</button><button class="btn2 small" data-action="loadSessions">List sessions</button></div>
+<div id="mfaSetupOut" class="small"></div><div id="sessionsOut" class="small"></div></div>
 <div class="card span2"><h3>Security events</h3>
-<div class="toolbar"><button class="btn2" onclick="scan()">Run security scan</button>
-<div><label for="secFilter">Severity</label><select id="secFilter" onchange="renderSec()"><option value="">All severities</option><option>low</option><option>medium</option><option>high</option><option>critical</option></select></div>
-<div class="grow"><label for="secSearch">Search events</label><input id="secSearch" oninput="renderSec()" placeholder="Rule or evidence…"></div></div>
+<div class="toolbar"><button class="btn2" data-action="scan">Run security scan</button>
+<div><label for="secFilter">Severity</label><select id="secFilter" data-change-action="renderSec"><option value="">All severities</option><option>low</option><option>medium</option><option>high</option><option>critical</option></select></div>
+<div class="grow"><label for="secSearch">Search events</label><input id="secSearch" data-input-action="renderSec" placeholder="Rule or evidence…"></div></div>
 <div id="secOut"><div class="state">Security events load after sign-in.</div></div></div></div></section>
 
 <section id="governance" class="reveal env-security"><div class="modHead"><span class="idx">19</span><h2>Governance</h2><p>Proposals and votes for workspace policy. Emergency stop remains the hard control.</p>
-<button class="btn2 small" onclick="syncOptional('governance',true)">Sync governance</button></div>
+<button class="btn2 small" data-action="syncOptional" data-arg0="governance" data-arg1="true">Sync governance</button></div>
 <div class="grid">
 <div class="card"><h3>New proposal</h3>
 <label for="govTitle">Title</label><input id="govTitle" placeholder="Require verifier approval above 500 SIM-USD">
 <label for="govBody">Proposal</label><textarea id="govBody" rows="4"></textarea>
-<p><button class="btn" onclick="govCreate()">Submit proposal</button></p>
+<p><button class="btn" data-action="govCreate">Submit proposal</button></p>
 <p class="small" id="govMsg" role="status"></p>
 <h3 style="margin-top:22px">Hard controls</h3><p id="govStop" class="mut">Emergency-stop state loads after sign-in.</p>
 <div class="row"><a class="btn2 small" href="#security">Open Security</a><a class="btn2 small" href="#admin">Open Admin</a></div></div>
 <div class="card span2"><h3>Proposals</h3><div id="govOut"><div class="state">No proposals yet.</div></div></div></div></section>
 
 <section id="org" class="reveal"><div class="modHead"><span class="idx">20</span><h2>Organization</h2><p>Tenant identity, edition, white-label and access scope.</p>
-<button class="btn2 small" onclick="syncOptional('org',true)">Sync organization</button></div>
+<button class="btn2 small" data-action="syncOptional" data-arg0="org" data-arg1="true">Sync organization</button></div>
 <div class="grid"><div class="card span2"><h3>Current tenant</h3><div id="orgOut"><div class="state">Sign in to load organization details.</div></div></div>
-<div class="card"><h3>Switch tenant</h3><label for="orgSel2">Organization</label><select id="orgSel2" onchange="orgSel.value=this.value;switchOrg()"></select>
+<div class="card"><h3>Switch tenant</h3><label for="orgSel2">Organization</label><select id="orgSel2" data-change-action="switchOrg2"></select>
 <p class="small">Every API request is tenant-scoped server-side. Switching reloads all views for the selected tenant.</p><p class="small" id="orgSync"></p></div>
-<div class="card span2"><h3>Members &amp; invites</h3><div class="row"><button class="btn2 small" onclick="loadMembers()">Load members</button></div>
+<div class="card span2"><h3>Members &amp; invites</h3><div class="row"><button class="btn2 small" data-action="loadMembers">Load members</button></div>
 <div id="membersOut" style="margin-top:12px"><div class="state">Members load from the server when available.</div></div>
 <fieldset><legend>Invite member</legend><label for="invEmail">Email</label><input id="invEmail" type="email" placeholder="teammate@example.com">
 <label for="invRole">Role</label><select id="invRole"><option>admin</option><option>operator</option><option>developer</option><option>auditor</option><option>viewer</option></select>
-<p><button class="btn2" onclick="createInvite()">Create invite</button></p><p class="small" id="invMsg" role="status"></p></fieldset></div></div></section>
+<p><button class="btn2" data-action="createInvite">Create invite</button></p><p class="small" id="invMsg" role="status"></p></fieldset></div></div></section>
 
 <section id="analytics" class="reveal"><div class="modHead"><span class="idx">21</span><h2>Analytics</h2><p>Derived only from workspace records. Empty workspace, empty charts.</p>
-<button class="btn2 small" onclick="downloadAnalytics()">Download analytics JSON</button>
-<button class="btn2 small" onclick="syncOptional('analytics',true)">Sync analytics</button></div>
+<button class="btn2 small" data-action="downloadAnalytics">Download analytics JSON</button>
+<button class="btn2 small" data-action="syncOptional" data-arg0="analytics" data-arg1="true">Sync analytics</button></div>
 <div class="grid">
 <div class="card span2"><h3>Mission pipeline</h3><div id="analyticsOut" class="mut">Loads after sign-in.</div></div>
 <div class="card"><h3>Agent categories</h3><div id="analyticsCats" class="mut">Loads after sign-in.</div></div>
@@ -428,8 +315,8 @@ body.no-motion .reveal{opacity:1;transform:none}
 <div class="card span2"><h3>API explorer</h3>
 <div class="toolbar"><div><label for="devMethod">Method</label><select id="devMethod"><option>GET</option><option>POST</option></select></div>
 <div class="grow"><label for="devPath">Path</label><input id="devPath" value="/api/health" class="mono"></div>
-<button class="btn2" onclick="devSend()">Send request</button>
-<button class="btn2" onclick="downloadApiSpec()">Download API spec JSON</button></div>
+<button class="btn2" data-action="devSend">Send request</button>
+<button class="btn2" data-action="downloadApiSpec">Download API spec JSON</button></div>
 <label for="devBody">JSON body (POST, orgId is added automatically when signed in)</label>
 <textarea id="devBody" rows="3" class="mono">{}</textarea>
 <pre class="out" id="devOut" aria-live="polite">Responses appear here. GET /api/health needs no sign-in.</pre></div>
@@ -441,15 +328,15 @@ body.no-motion .reveal{opacity:1;transform:none}
 </div></section>
 
 <section id="license" class="reveal"><div class="modHead"><span class="idx">23</span><h2>Subscription &amp; Licensing</h2><p>Editions and entitlements from the server. Price on request, no invented subscriptions, no payment taken here.</p>
-<button class="btn2 small" onclick="syncOptional('subscriptions',true)">Sync subscription</button></div>
+<button class="btn2 small" data-action="syncOptional" data-arg0="subscriptions" data-arg1="true">Sync subscription</button></div>
 <div class="grid"><div class="card spanAll"><h3>Current license</h3><div id="licCurrent" class="mut">Sign in to load the current license.</div><p class="small" id="licSync"></p></div></div>
 <div class="grid" id="editions" style="margin-top:1px"><div class="card"><div class="state">Editions load after sign-in.</div></div></div></section>
 
 <section id="admin" class="reveal env-security"><div class="modHead"><span class="idx">24</span><h2>Admin Console</h2><p>Owner-visible audit trail, server-side authorization.</p>
-<button class="btn2 small" onclick="downloadAudit()">Download audit JSON</button>
-<button class="btn2 small" onclick="syncOptional('admin',true)">Sync admin</button></div>
+<button class="btn2 small" data-action="downloadAudit">Download audit JSON</button>
+<button class="btn2 small" data-action="syncOptional" data-arg0="admin" data-arg1="true">Sync admin</button></div>
 <div class="grid"><div class="card span2"><h3>Audit trail</h3>
-<div class="toolbar"><div class="grow"><label for="auditSearch">Search audit</label><input id="auditSearch" oninput="renderAudit()" placeholder="Action or detail…"></div></div>
+<div class="toolbar"><div class="grow"><label for="auditSearch">Search audit</label><input id="auditSearch" data-input-action="renderAudit" placeholder="Action or detail…"></div></div>
 <div id="auditOut" class="mut">Audit events load after sign-in.</div></div>
 <div class="card"><h3>Platform state</h3><div id="adminState" class="mut">Loads after sign-in.</div><p class="small" id="adminSync"></p></div></div></section>
 
@@ -458,21 +345,21 @@ body.no-motion .reveal{opacity:1;transform:none}
 <div class="card"><h3>White-label config</h3>
 <label for="wlBrand">Brand</label><input id="wlBrand" value="AETHERMIND NEXUS">
 <label for="wlAccent">Accent</label><input id="wlAccent" value="#d4af6a">
-<p><button class="btn2" onclick="whitelabel()">Save config</button></p><div id="licOut" class="mut"></div></div>
+<p><button class="btn2" data-action="whitelabel">Save config</button></p><div id="licOut" class="mut"></div></div>
 <div class="card"><h3>Display preferences</h3>
 <label for="setAccent">Accent colour (this browser)</label><input id="setAccent" type="color" value="#d4af6a">
 <label for="setDensity">Density</label><select id="setDensity"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select>
 <label for="setMotion">Motion</label><select id="setMotion"><option value="auto">Follow system</option><option value="reduce">Reduce motion</option><option value="full">Full motion</option></select>
-<p><button class="btn2" onclick="savePrefs()">Save preferences</button></p>
+<p><button class="btn2" data-action="savePrefs">Save preferences</button></p>
 <p class="small"><span class="tag local">LOCAL ONLY</span> Display preferences persist in this browser, not on the server.</p></div>
 <div class="card"><h3>Environment &amp; data</h3><p class="mut">Staging · mainnet off · real funds off · finance simulation-only.</p>
 <span class="tag">STAGING</span><span class="tag">SIMULATION</span>
-<div class="row" style="margin-top:14px"><button class="btn2 small" onclick="exportWorkspace()">Export workspace JSON</button>
-<button class="btn2 small" onclick="clearLocalData()">Clear local drafts</button>
-<button class="btn2 small" onclick="syncOptional('settings',true)">Sync settings</button></div>
+<div class="row" style="margin-top:14px"><button class="btn2 small" data-action="exportWorkspace">Export workspace JSON</button>
+<button class="btn2 small" data-action="clearLocalData">Clear local drafts</button>
+<button class="btn2 small" data-action="syncOptional" data-arg0="settings" data-arg1="true">Sync settings</button></div>
 <p class="small" id="setMsg" role="status"></p></div></div></section>
 
-<section id="integrations" class="reveal env-security"><div class="modHead"><span class="idx">27</span><h2>Integration Gateway</h2><p>External agent protocols: A2A, MCP, OpenAPI, signed webhook. Persisted records only. Fixture agents are labelled and are not live connections. Identity is unverified until the endpoint ownership challenge passes.</p><button class="btn2 small" onclick="loadIntegrations(true)">Sync integrations</button></div>
+<section id="integrations" class="reveal env-security"><div class="modHead"><span class="idx">27</span><h2>Integration Gateway</h2><p>External agent protocols: A2A, MCP, OpenAPI, signed webhook. Persisted records only. Fixture agents are labelled and are not live connections. Identity is unverified until the endpoint ownership challenge passes.</p><button class="btn2 small" data-action="loadIntegrations" data-arg0="true">Sync integrations</button></div>
 <div class="grid">
 <div class="card"><h3>Register external agent</h3>
 <label for="ixName">Name</label><input id="ixName" placeholder="External agent name">
@@ -480,7 +367,7 @@ body.no-motion .reveal{opacity:1;transform:none}
 <label for="ixEndpoint">HTTPS endpoint</label><input id="ixEndpoint" placeholder="https://agent.example.com/a2a">
 <label for="ixDiscovery">Discovery URL (optional)</label><input id="ixDiscovery" placeholder="https://agent.example.com/.well-known/agent-card.json">
 <label for="ixCaps">Capabilities (comma separated)</label><input id="ixCaps" placeholder="research, summarize">
-<div class="row"><button class="btn2" onclick="registerIntegration()">Register</button></div>
+<div class="row"><button class="btn2" data-action="registerIntegration">Register</button></div>
 <p class="small">Raw secrets are never accepted here. Credential references are configured by an admin through environment secrets.</p>
 <p class="small" id="ixMsg" role="status"></p></div>
 <div class="card span2"><h3>Connected agents</h3><div id="ixOut"><div class="state">Sign in, then sync integrations. Empty means no external agents registered.</div></div>
@@ -502,7 +389,7 @@ body.no-motion .reveal{opacity:1;transform:none}
 <label for="saleName">Your name / company</label><input id="saleName">
 <label for="saleOffer">Offer</label><input id="saleOffer" placeholder="Amount and currency">
 <label for="saleTerms">Terms</label><textarea id="saleTerms" rows="4" placeholder="Escrow, timeline, what you need included…"></textarea>
-<div class="row"><button class="btn2" onclick="saleCompose()">Compose email</button><button class="btn2" onclick="saleCopy()">Copy summary</button></div>
+<div class="row"><button class="btn2" data-action="saleCompose">Compose email</button><button class="btn2" data-action="saleCopy">Copy summary</button></div>
 <p class="small"><span class="tag local">LOCAL DRAFT</span> The draft is kept in this browser until you send it yourself.</p>
 <p class="small" id="saleMsg" role="status"></p></div></div></section>
 
@@ -511,1459 +398,11 @@ body.no-motion .reveal{opacity:1;transform:none}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <dialog id="detailDialog" aria-labelledby="dialogTitle"><div class="dialogBody">
 <div class="row between"><h2 id="dialogTitle" style="font:700 20px var(--display);letter-spacing:.06em;text-transform:uppercase;margin:0">Details</h2>
-<button class="btn2 small" onclick="closeDialog()">Close</button></div>
+<button class="btn2 small" data-action="closeDialog">Close</button></div>
 <div id="dialogBody" style="margin-top:16px"></div></div></dialog>
-<script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
-<script>
-'use strict';
-const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const escAttr=s=>String(s??'').replace(/[^A-Za-z0-9_-]/g,'_');
-const arr=v=>Array.isArray(v)?v:[];
-const num=v=>{const n=Number(v);return Number.isFinite(n)?n:0};
-const fmtDate=v=>{if(!v)return '—';const d=new Date(v);return isNaN(d)?String(v):d.toLocaleString()};
-const FLOW={draft:['published','cancelled'],published:['matched','cancelled','expired'],matched:['accepted','cancelled'],accepted:['running','cancelled'],running:['submitted','failed','suspended'],submitted:['verification','rejected'],verification:['approved','rejected','disputed'],approved:['settled','disputed'],settled:[],rejected:[],disputed:['approved','cancelled'],cancelled:[],expired:[],failed:['running','cancelled'],suspended:['running','cancelled']};
-const MODES=[['universe','Universe'],['galaxy','Mission Galaxy'],['swarm','Swarm Lab'],['trust','Trust'],['economic','Economic'],['security','Security'],['intelligence','Intelligence']];
-let token=localStorage.getItem('am_token')||'',orgId=localStorage.getItem('am_org')||'';
-let me=null,orgs=[],agents=[],missions=[],evidence=[],ledgerRows=[],ledgerBalance=null,evidenceChain=null,securityEvents=[],auditRows=[],licenses=[],editions={},statsData=null,healthData=null;
-let selectedAgentId='',selectedMissionId='';
-const optionalState={}; // key -> {status:'unknown|ok|unavailable|error', data, at, message}
-function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',4600)}
-function busy(el,on,label){if(!el)return;if(on){el.dataset.prev=el.innerHTML;el.innerHTML='<span class="spinner" aria-hidden="true"></span>'+esc(label||'Loading…')}else if(el.dataset.prev!==undefined){el.innerHTML=el.dataset.prev;delete el.dataset.prev}}
-function enterNexus(){sessionStorage.setItem('am_intro','1');const i=$('intro');if(!i)return;i.classList.add('gone');setTimeout(()=>i.remove(),950)}
-function initChrome(){
- const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(reduced||sessionStorage.getItem('am_intro')||new URLSearchParams(location.search).has('perf')){const i=$('intro');if(i)i.remove()}
- else setTimeout(()=>{if($('intro'))enterNexus()},4200);
- const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in')}),{threshold:.04});
- document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
- const links=[...document.querySelectorAll('#mainNav a')];
- const io2=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)links.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+e.target.id))}),{rootMargin:'-35% 0px -55% 0px'});
- links.forEach(a=>{const s=document.querySelector(a.getAttribute('href'));if(s)io2.observe(s)});
- $('modeCards').innerHTML=MODES.map(([k,label])=>'<div class="card"><h3>'+esc(label)+'</h3><p class="mut">'+esc(modeBlurb(k))+'</p><button class="btn2 small" onclick="setUniverseMode(\''+k+'\');location.hash=\'nexus\'">Open '+esc(label)+'</button></div>').join('');
- applyPrefs(false);restoreSaleDraft();renderLocalViews();
-}
-function modeBlurb(k){return {universe:'Every agent as an instanced node around the NEXUS core.',galaxy:'Missions as worlds, sized by SIM-USD budget, coloured by status.',swarm:'Agents clustered by category with collaboration routes.',trust:'Agents weighted by reputation, linked by mission assignments.',economic:'Ledger accounts and mission budgets as economic bodies.',security:'Security events and unverified agents under observation.',intelligence:'Reputation intelligence with proof records in orbit.'}[k]||''}
-/* ---------- API layer (resilient to parallel backend additions) ---------- */
-function idemKey(){try{return crypto.randomUUID()}catch(e){return 'idem-'+Date.now()+'-'+Math.random().toString(16).slice(2)}}
-async function api(path,opts={}){
- const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),opts.timeout||20000);
- try{
-  const r=await fetch(path,{method:opts.method||'GET',signal:ctrl.signal,
-   headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...((opts.method&&opts.method!=='GET')?{'Idempotency-Key':opts.idem||idemKey()}:{})},
-   body:opts.body!==undefined?JSON.stringify(opts.body):undefined});
-  const d=await r.json().catch(()=>({}));
-  if(!r.ok){const e=new Error(d.error||('HTTP '+r.status));e.status=r.status;e.data=d;throw e}
-  return d;
- }catch(e){if(e.name==='AbortError')throw new Error('Request timed out: '+path);throw e}
- finally{clearTimeout(timer)}
-}
-const q=()=> '?orgId='+encodeURIComponent(orgId);
-const OPTIONAL={
- onboarding:{path:'/api/onboarding',label:'Onboarding'},
- marketplace:{path:'/api/missions',label:'Marketplace'},
- workflows:{path:'/api/workflows/dependencies',label:'Workflow dependencies'},
- negotiations:{path:'/api/negotiations',label:'Negotiations'},
- alliances:{path:'/api/alliances',label:'Alliances'},
- governance:{path:'/api/governance',label:'Governance'},
- org:{path:'/api/org',label:'Organization'},
- analytics:{path:'/api/usage',label:'Usage analytics'},
- subscriptions:{path:'/api/subscription',label:'Subscription'},
- admin:{path:'/api/admin/overview',label:'Admin overview'},
- settings:{path:'/api/settings',label:'Settings'},
- reputation:{path:'/api/usage',label:'Reputation'}
-};
-async function syncOptional(key,announce){
- const spec=OPTIONAL[key];if(!spec)return null;
- if(!token){if(announce)toast('Sign in first, then sync '+spec.label);return null}
- try{
-  const data=await api(spec.path+q());
-  optionalState[key]={status:'ok',data,at:new Date().toISOString()};
-  if(announce)toast(spec.label+' synced from server');
-  mergeOptional(key,data);renderLocalViews();renderSyncNotes();
-  return data;
- }catch(e){
-  optionalState[key]={status:(e.status===404||e.status===405||e.status===501)?'unavailable':'error',at:new Date().toISOString(),message:e.message};
-  if(announce)toast(spec.label+' endpoint '+(optionalState[key].status==='unavailable'?'not available yet — local labelled fallback stays active':'error: '+e.message));
-  renderSyncNotes();renderLocalViews();
-  return null;
- }
-}
-function syncNote(key){
- const s=optionalState[key];
- if(!s)return 'Optional endpoint <span class="mono">'+esc(OPTIONAL[key].path)+'</span> not probed yet. Press Sync to feature-detect it.';
- if(s.status==='ok')return '<span class="tag ok">SERVER SYNCED</span> '+esc(OPTIONAL[key].path)+' · '+esc(fmtDate(s.at));
- if(s.status==='unavailable')return '<span class="tag local">LOCAL ONLY</span> '+esc(OPTIONAL[key].path)+' is not available on this backend yet. Records below are stored in this browser only and are not server data.';
- return '<span class="tag bad">SYNC ERROR</span> '+esc(s.message||'unknown error')+' · local labelled fallback remains active.';
-}
-function renderSyncNotes(){
- const map={onboardSync:'onboarding',marketSync:'marketplace',repSync:'reputation',orgSync:'org',analyticsSync:'analytics',licSync:'subscriptions',adminSync:'admin',setMsg:'settings'};
- for(const[id,key]of Object.entries(map)){const el=$(id);if(el&&optionalState[key])el.innerHTML=syncNote(key)}
- const wf=$('wfMsg'),ng=$('ngMsg'),al=$('alMsg'),gov=$('govMsg');
- if(wf&&optionalState.workflows)wf.innerHTML=syncNote('workflows');
- if(ng&&optionalState.negotiations)ng.innerHTML=syncNote('negotiations');
- if(al&&optionalState.alliances)al.innerHTML=syncNote('alliances');
- if(gov&&optionalState.governance)gov.innerHTML=syncNote('governance');
-}
-function normalizeNegotiation(n){
- if(n.offers)return n;
- return{id:n.id,missionId:n.missionId,agentId:n.counterpartyAgentId,initiatorAgentId:n.initiatorAgentId,
-  topic:n.topic,status:n.status==='proposed'?'open':n.status,createdAt:n.createdAt,source:'server',version:n.version,
-  offers:[{amount:n.proposedAmount??n.amount??0,terms:(n.terms&&n.terms.note)||'',by:'server record',at:n.updatedAt||n.createdAt,kind:'offer'}]};
-}
-function normalizeAlliance(a){
- if(a.memberIds)return a;
- return{id:a.id,name:a.name,purpose:(a.terms&&a.terms.purpose)||'',memberIds:[a.agentAId,a.agentBId].filter(Boolean),
-  status:a.status,createdAt:a.createdAt,source:'server',version:a.version};
-}
-function mergeOptional(key,data){
- const pick=(...names)=>{for(const n of names){if(Array.isArray(data&&data[n]))return data[n]}return null};
- const union=(storeKey,rows,norm)=>{const local=localStore.get(storeKey).filter(x=>x.source!=='server');
-  const serverIds=new Set(rows.map(r=>r.id));localStore.set(storeKey,[...rows.map(norm),...local.filter(x=>!serverIds.has(x.id))])};
- if(key==='negotiations'){const rows=pick('negotiations','offers','items','data');if(rows)union('negotiations',rows,normalizeNegotiation)}
- if(key==='alliances'){const rows=pick('alliances','items','data');if(rows)union('alliances',rows,normalizeAlliance)}
- if(key==='governance'){const rows=pick('proposals','governance','items','data');if(rows)localStore.set('proposals',rows)}
- if(key==='workflows'&&Array.isArray(data&&data.dependencies)){
-  const el=$('wfMsg');if(el)el.innerHTML='<span class="tag ok">SERVER</span> '+data.dependencies.length+' mission dependency record(s) on server.'}
- if(key==='subscriptions'&&data){
-  const el=$('licSync');const sub=data.subscription;
-  if(el)el.innerHTML='<span class="tag ok">SERVER</span> '+(sub?('Plan <b>'+esc(sub.plan)+'</b> · '+esc(sub.status)+' · payment '+esc(sub.paymentStatus||'none')+' · period ends '+esc(fmtDate(sub.currentPeriodEnd))):'No subscription configured. Selecting a plan records configuration only and charges nothing.')}
- if(key==='analytics'&&data&&data.usage){
-  const el=$('analyticsSync');const u=data.usage;
-  if(el)el.innerHTML='<span class="tag ok">SERVER USAGE</span> edition '+esc(u.edition)+' · agents '+esc(u.current.agents)+'/'+esc(u.limits.agents)+' · missions '+esc(u.current.missions)+'/'+esc(u.limits.missions)+' · seats '+esc(u.current.seats)+'/'+esc(u.limits.seats)}
- if(key==='org'&&data&&data.org){const el=$('orgSync');if(el)el.innerHTML='<span class="tag ok">SERVER</span> Organization settings version '+esc(data.version)}
-}
-async function optionalWrite(key,body){
- const spec=OPTIONAL[key];
- try{const data=await api(spec.path,{method:'POST',body:{orgId,...body}});
-  optionalState[key]={status:'ok',data,at:new Date().toISOString()};renderSyncNotes();return{server:true,data}}
- catch(e){optionalState[key]={status:(e.status===404||e.status===405||e.status===501)?'unavailable':'error',at:new Date().toISOString(),message:e.message};renderSyncNotes();return{server:false,error:e}}
-}
-/* ---------- local labelled fallback store ---------- */
-const localStore={
- key(k){return 'am_local_'+(orgId||'anon')+'_'+k},
- get(k){try{return JSON.parse(localStorage.getItem(this.key(k))||'[]')}catch(e){return[]}},
- set(k,v){try{localStorage.setItem(this.key(k),JSON.stringify(v))}catch(e){toast('Local storage full — draft not saved')}},
- push(k,item){const rows=this.get(k);rows.unshift(item);this.set(k,rows);return rows}
-};
-function localTag(key){const s=optionalState[key];return s&&s.status==='ok'?'<span class="tag ok">SERVER</span>':'<span class="tag local">LOCAL ONLY</span>'}
-/* ---------- auth ---------- */
-async function register(){
- try{await api('/api/register',{method:'POST',body:{name:$('rName').value,email:$('rEmail').value,password:$('rPw').value,orgName:$('rOrg').value}});
-  $('authMsg').textContent='Workspace created. Signing in…';await login($('rEmail').value,$('rPw').value)}
- catch(e){$('authMsg').textContent=e.message;toast(e.message)}
-}
-async function login(email,password){
- try{const d=await api('/api/login',{method:'POST',body:{email,password}});
-  token=d.token;localStorage.setItem('am_token',token);toast('Signed in as '+d.user.email);await loadAll(true)}
- catch(e){toast(e.message);if($('authMsg'))$('authMsg').textContent=e.message}
-}
-async function logout(){try{await api('/api/logout',{method:'POST',body:{}})}catch(e){}token='';orgId='';localStorage.removeItem('am_token');localStorage.removeItem('am_org');location.reload()}
-function switchOrg(){orgId=$('orgSel').value;localStorage.setItem('am_org',orgId);selectedAgentId='';selectedMissionId='';loadAll(true)}
-async function rotateSession(){try{const d=await api('/api/session/rotate',{method:'POST',body:{}});if(d.token){token=d.token;localStorage.setItem('am_token',token)}$('secMsg').textContent='Session rotated at '+new Date().toLocaleTimeString();toast('Session rotated')}catch(e){toast(e.message)}}
-async function revokeAllSessions(){if(!confirm('Revoke every session for your account, including this one?'))return;
- try{await api('/api/sessions/revoke-all',{method:'POST',body:{}});token='';localStorage.removeItem('am_token');toast('All sessions revoked');setTimeout(()=>location.reload(),700)}catch(e){toast(e.message)}}
-async function checkHealth(announce){
- try{healthData=await api('/api/health');
-  $('healthNote').innerHTML='API <b>'+(healthData.ok?'online':'degraded')+'</b> · '+esc(healthData.mode||'staging')+' · data '+esc(healthData.dataMode||'—')+' · finance '+esc(healthData.finance||'simulation-only')+' · mainnet '+(healthData.mainnet?'on':'off');
-  if(announce)toast('API health: '+(healthData.ok?'online':'degraded'));
- }catch(e){$('healthNote').textContent='API health check failed: '+e.message;if(announce)toast(e.message)}
- renderAdminState();
-}
-/* ---------- load + render all ---------- */
-function publishState(){window.__agents=agents;window.__state={agents,missions,evidence,ledger:ledgerRows,security:securityEvents,audit:auditRows,stats:statsData,org:orgs.find(o=>o.id===orgId)||null,orgId};if(window.drawUniverse)drawUniverse()}
-async function loadAll(announce){
- checkHealth(false);
- if(!token){publishState();return}
- try{
-  const meData=await api('/api/me');me=meData.user;orgs=arr(meData.orgs);$('who').textContent=me.email;
-  if(!orgs.find(o=>o.id===orgId))orgId=(orgs[0]||{}).id||'';
-  localStorage.setItem('am_org',orgId);
-  const orgOpts=orgs.map(o=>'<option value="'+escAttr(o.id)+'" '+(o.id===orgId?'selected':'')+'>'+esc(o.name)+(o.demo?' · DEMO':'')+'</option>').join('');
-  $('orgSel').innerHTML=orgOpts;$('orgSel2').innerHTML=orgOpts;
-  const org=orgs.find(o=>o.id===orgId);
-  $('orgNote').textContent=org?(org.demo?'DEMO workspace: seeded evaluation data, not real activity.':'Real workspace data only. Empty means empty.'):'No organization access.';
-  if(org&&org.whiteLabel){$('wlBrand').value=org.whiteLabel.brand||'AETHERMIND NEXUS';$('wlAccent').value=org.whiteLabel.accent||'#d4af6a'}
-  if(!orgId)throw new Error('No organization available for this account');
-  const [s,a,m,ev,led,sec,lic,au]=await Promise.all([
-   api('/api/stats'+q()),api('/api/agents'+q()+'&limit=200'),api('/api/missions'+q()+'&limit=200'),api('/api/evidence'+q()+'&limit=100'),
-   api('/api/ledger'+q()+'&limit=200'),api('/api/security'+q()+'&limit=100'),api('/api/licenses'+q()),api('/api/audit'+q()+'&limit=100')]);
-  statsData=s.stats;agents=arr(a.agents);missions=arr(m.missions);
-  evidence=arr(ev.evidence);evidenceChain=ev.chain;
-  ledgerRows=arr(led.ledger);ledgerBalance=led.balance;
-  securityEvents=arr(sec.events);licenses=arr(lic.licenses);editions=lic.editions||{};auditRows=arr(au.audit);
-  renderStats(org);renderAgentControls();renderAgents();renderMissionControls();renderMissions();renderMarketplace();
-  renderExecution();renderProof();renderLedger();renderEconomy();renderSec();renderLicenses();
-  renderDerived();renderOnboarding();renderOrg();renderReputation();renderDna();renderAudit();renderAdminState();renderLocalViews();
-  publishState();
-  if(window.__syncedOrg!==orgId){window.__syncedOrg=orgId;
-   ['negotiations','alliances','subscriptions','org','analytics'].forEach(k=>syncOptional(k,false));loadMembers(false);loadIntegrations(false)}
-  if(announce)toast('Workspace data loaded');
- }catch(e){toast(e.message);$('orgNote').textContent='Load error: '+e.message}
-}
-function renderStats(org){
- const st=statsData||{};
- $('stats').innerHTML=[['Agents',st.agents],['Active',st.activeAgents],['Running missions',st.runningMissions],['Completed',st.completedMissions],['Pending approvals',st.pendingApprovals],['Sim settlements',st.settlementsSim],['Security events',st.securityEvents],['Evidence records',st.evidence]]
-  .map(([k,v])=>'<div class="card"><div class="small">'+esc(k)+'</div><div class="stat">'+esc(v??'—')+'</div></div>').join('');
- $('hAgents').textContent=st.agents??'—';$('hMissions').textContent=st.runningMissions??'—';
- $('hEvidence').textContent=st.evidence??'—';$('hSecurity').textContent=st.securityEvents??'—';
- $('hNote').textContent=org&&org.demo?'DEMO workspace stats: seeded evaluation data, labelled DEMO.':'Live workspace stats from your data.';
- const stopHtml=st.emergencyStop?'<span class="tag bad">EMERGENCY STOP ACTIVE</span>':'<span class="tag ok">Governance normal</span>';
- $('stopState').innerHTML=stopHtml;$('govStop').innerHTML=stopHtml;
-}
-function agentName(id){const a=agents.find(x=>x.id===id);return a?a.name:(id?'Unknown agent':'Unassigned')}
-function missionTitle(id){const m=missions.find(x=>x.id===id);return m?m.title:(id||'—')}
-function fillSelect(id,rows,placeholder,labelFn){
- const el=$(id);if(!el)return;const prev=el.value;
- el.innerHTML=(placeholder!==null?'<option value="">'+esc(placeholder)+'</option>':'')+rows.map(r=>'<option value="'+escAttr(r.id)+'">'+esc(labelFn(r))+'</option>').join('');
- if(rows.some(r=>r.id===prev))el.value=prev;
-}
-function renderAgentControls(){
- const caps=[...new Set(agents.flatMap(a=>arr(a.capabilities)))].sort();
- const capSel=$('aCapFilter');const prevCap=capSel.value;
- capSel.innerHTML='<option value="">All capabilities</option>'+caps.map(c=>'<option>'+esc(c)+'</option>').join('');capSel.value=prevCap;
- fillSelect('mAgent',agents,'Unassigned',a=>a.name+(a.demo?' · DEMO':''));
- fillSelect('wfAgent',agents,'No specific agent',a=>a.name);
- fillSelect('ngAgent',agents,'Select agent',a=>a.name);
- fillSelect('ngInitiator',agents,'Select initiator',a=>a.name);
- fillSelect('dnaAgent',agents,'Select agent',a=>a.name+(a.demo?' · DEMO':''));
- if(!selectedAgentId&&agents[0])selectedAgentId=agents[0].id;
- if(selectedAgentId)$('dnaAgent').value=selectedAgentId;
- const members=$('alMembers');members.innerHTML=agents.map(a=>'<option value="'+escAttr(a.id)+'">'+esc(a.name)+' · '+esc(a.category)+'</option>').join('');
-}
-function renderMissionControls(){
- fillSelect('execMission',missions,'Select mission',m=>m.title+' · '+m.status);
- fillSelect('wfMission',missions,'Select mission',m=>m.title+' · '+m.status);
- fillSelect('wfDepMission',missions,'Select dependency mission',m=>m.title+' · '+m.status);
- fillSelect('ngMission',missions,'Select mission',m=>m.title+' · '+m.budget+' SIM-USD');
- fillSelect('dnaMission',missions,'Select mission',m=>m.title);
- fillSelect('fMission',missions,'No mission',m=>m.title);
- if(!selectedMissionId&&missions[0])selectedMissionId=missions[0].id;
- if(selectedMissionId){$('dnaMission').value=selectedMissionId;if(!$('execMission').value)$('execMission').value=selectedMissionId}
- const statuses=[...new Set(missions.map(m=>m.status))].sort();
- const mk=$('mkStatus');const prev=mk.value;
- mk.innerHTML='<option value="">All statuses</option>'+statuses.map(s=>'<option>'+esc(s)+'</option>').join('');mk.value=prev;
-}
-</script>
-<script>
-/* ---------- onboarding / org / derived ---------- */
-function renderOnboarding(){
- const steps=[
-  ['Sign in',!!me,me?esc(me.email):'Open DEMO or create a workspace','#auth','Access'],
-  ['Register an agent',agents.length>0,agents.length?agents.length+' agent(s) in registry':'No agents yet','#agents','Agents'],
-  ['Create a mission',missions.length>0,missions.length?missions.length+' mission(s) recorded':'No missions yet','#missions','Missions'],
-  ['Run swarm simulation',evidence.some(e=>e.type==='swarm-run'),evidence.some(e=>e.type==='swarm-run')?'Swarm proof recorded':'No swarm-run evidence yet','#swarm','Swarm'],
-  ['Generate proof',evidence.length>0,evidence.length?evidence.length+' evidence record(s), chain '+(evidenceChain&&evidenceChain.ok?'valid':'check vault'):'No evidence yet','#proof','Proof'],
-  ['Review security',securityEvents.length>0,securityEvents.length?securityEvents.length+' security event(s) recorded':'Run a security scan','#security','Security'],
-  ['Confirm license',licenses.length>0,licenses.length?licenses.map(l=>l.edition+' · '+l.status).join(', '):'No license record loaded','#license','License']
- ];
- const done=steps.filter(s=>s[1]).length;
- $('onboardOut').innerHTML='<p><b>'+done+' / '+steps.length+'</b> steps complete in this workspace '+(orgs.find(o=>o.id===orgId&&o.demo)?'<span class="tag">DEMO</span>':'')+'</p>'
-  +'<div class="bar" style="height:6px;margin:10px 0 6px"><i style="width:'+Math.round(done/steps.length*100)+'%"></i></div>'
-  +steps.map(([title,ok,detail,href,cta])=>'<div class="check"><span class="tag '+(ok?'ok':'')+'">'+(ok?'DONE':'OPEN')+'</span><div style="flex:1"><b>'+esc(title)+'</b><div class="small">'+detail+'</div></div><a class="btn2 small" href="'+href+'">'+esc(cta)+'</a></div>').join('')
-  +'<p class="small">'+syncNote('onboarding')+'</p>';
-}
-function renderOrg(){
- const org=orgs.find(o=>o.id===orgId);
- if(!org){$('orgOut').innerHTML='<div class="state">No organization selected.</div>';return}
- $('orgOut').innerHTML='<dl class="kv">'
-  +'<dt>Name</dt><dd><b>'+esc(org.name)+'</b>'+(org.demo?' <span class="tag">DEMO</span>':'')+'</dd>'
-  +'<dt>Organization ID</dt><dd class="mono small">'+esc(org.id)+'</dd>'
-  +'<dt>Edition</dt><dd>'+esc(org.edition||'—')+'</dd>'
-  +'<dt>Emergency stop</dt><dd>'+(statsData&&statsData.emergencyStop?'<span class="tag bad">ACTIVE</span>':'<span class="tag ok">Off</span>')+'</dd>'
-  +'<dt>White-label</dt><dd>'+esc(org.whiteLabel?org.whiteLabel.brand:'—')+' · '+esc(org.whiteLabel?org.whiteLabel.accent:'')+'</dd>'
-  +'<dt>Created</dt><dd>'+esc(fmtDate(org.createdAt))+'</dd>'
-  +'<dt>Your access</dt><dd>'+esc(me?me.email:'—')+' · tenant-scoped server-side</dd></dl>'
-  +'<p class="small">Member roster loads from <span class="mono">/api/org/members</span> when normalized mode is on; otherwise nothing is invented. '+(optionalState.org?syncNote('org'):'Press Sync organization to probe <span class="mono">/api/orgs</span>.')+'</p>';
-}
-function renderDerived(){
- const maxRep=Math.max(1,...agents.map(a=>num(a.reputation)));
- $('intelOut').innerHTML=agents.length?agents.slice().sort((a,b)=>num(b.reputation)-num(a.reputation)).map(a=>'<div class="barRow"><span>'+esc(a.name)+(a.demo?' · DEMO':'')+'</span><span class="bar"><i style="width:'+Math.round(num(a.reputation)/maxRep*100)+'%"></i></span><b>'+esc(a.reputation)+'</b></div>').join(''):'<p class="mut">No agents yet.</p>';
- const stages=['draft','published','matched','accepted','running','submitted','verification','approved','settled'];
- const counts=stages.map(s=>missions.filter(m=>m.status===s).length);const mx=Math.max(1,...counts);
- $('analyticsOut').innerHTML=stages.map((s,i)=>'<div class="barRow"><span style="text-transform:capitalize">'+s+'</span><span class="bar"><i style="width:'+Math.round(counts[i]/mx*100)+'%"></i></span><b>'+counts[i]+'</b></div>').join('')
-  +(missions.some(m=>!stages.includes(m.status))?'<p class="small">Branch states: '+esc([...new Set(missions.filter(m=>!stages.includes(m.status)).map(m=>m.status))].join(', '))+'</p>':'');
- const catCounts={};agents.forEach(a=>catCounts[a.category||'general']=(catCounts[a.category||'general']||0)+1);
- const catMx=Math.max(1,...Object.values(catCounts));
- $('analyticsCats').innerHTML=Object.keys(catCounts).length?Object.entries(catCounts).sort((a,b)=>b[1]-a[1]).map(([k,v])=>'<div class="barRow"><span>'+esc(k)+'</span><span class="bar"><i style="width:'+Math.round(v/catMx*100)+'%"></i></span><b>'+v+'</b></div>').join(''):'<p class="mut">No agents yet.</p>';
- const capCounts={};agents.forEach(a=>arr(a.capabilities).forEach(c=>capCounts[c]=(capCounts[c]||0)+1));
- const capMx=Math.max(1,...Object.values(capCounts));
- $('analyticsCaps').innerHTML=Object.keys(capCounts).length?Object.entries(capCounts).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k,v])=>'<div class="barRow"><span>'+esc(k)+'</span><span class="bar"><i style="width:'+Math.round(v/capMx*100)+'%"></i></span><b>'+v+'</b></div>').join(''):'<p class="mut">No capabilities recorded.</p>';
- $('analyticsCounts').innerHTML='<dl class="kv"><dt>Agents</dt><dd>'+agents.length+'</dd><dt>Missions</dt><dd>'+missions.length+'</dd><dt>Evidence</dt><dd>'+evidence.length+'</dd><dt>Ledger lines</dt><dd>'+ledgerRows.length+'</dd><dt>Security events</dt><dd>'+securityEvents.length+'</dd><dt>Audit events</dt><dd>'+auditRows.length+'</dd></dl>';
- $('activityOut').innerHTML=auditRows.length?'<div class="timeline">'+auditRows.slice(-5).reverse().map(x=>'<div class="small">'+esc(x.action)+'<br><span class="mut">'+esc(fmtDate(x.at))+'</span></div>').join('')+'</div>':'No activity yet.';
- renderTrust();
-}
-function renderTrust(){
- if(!agents.length){$('trustOut').innerHTML='<p class="mut">No agents yet. Register agents and assign missions to build trust edges.</p>';$('trustEdges').innerHTML='<p class="mut">No edges yet.</p>';return}
- const W=900,H=420,cx=W/2,cy=H/2,R=150,pos={};
- agents.forEach((a,i)=>{const t=i/agents.length*Math.PI*2-Math.PI/2;pos[a.id]=[cx+Math.cos(t)*R*1.55,cy+Math.sin(t)*R]});
- let edges='';
- missions.forEach(m=>{const aid=m.assignedAgentId||m.agentId;if(aid&&pos[aid])edges+='<line x1="'+cx+'" y1="'+cy+'" x2="'+pos[aid][0]+'" y2="'+pos[aid][1]+'" stroke="rgba(212,175,106,.55)"/><circle cx="'+(cx+pos[aid][0])/2+'" cy="'+(cy+pos[aid][1])/2+'" r="3" fill="#22d3ee"/>'});
- const nodes=agents.map(a=>'<g><circle cx="'+pos[a.id][0]+'" cy="'+pos[a.id][1]+'" r="'+(10+Math.min(14,num(a.reputation)/8))+'" fill="rgba(10,18,38,.9)" stroke="#d4af6a"/><text x="'+pos[a.id][0]+'" y="'+(pos[a.id][1]+34)+'" fill="#e8ecf4" font-size="12" text-anchor="middle">'+esc(a.name)+(a.demo?' · DEMO':'')+'</text><text x="'+pos[a.id][0]+'" y="'+(pos[a.id][1]+4)+'" fill="#f0d9a8" font-size="11" text-anchor="middle">'+esc(a.reputation)+'</text></g>').join('');
- $('trustOut').innerHTML='<svg id="trustSvg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Trust graph of '+agents.length+' agents">'+edges+'<circle cx="'+cx+'" cy="'+cy+'" r="30" fill="none" stroke="#22d3ee"/><circle cx="'+cx+'" cy="'+cy+'" r="8" fill="#d4af6a"/><text x="'+cx+'" y="'+(cy+52)+'" fill="#9aa7bd" font-size="11" text-anchor="middle" letter-spacing="3">NEXUS CORE</text>'+nodes+'</svg><p class="small">Gold edges: real mission assignments ('+missions.filter(m=>m.assignedAgentId).length+' assigned of '+missions.length+' missions). Numbers: stored reputation.</p>';
- const assigned=missions.filter(m=>m.assignedAgentId);
- $('trustEdges').innerHTML=assigned.length?assigned.map(m=>'<div class="small" style="padding:7px 0;border-bottom:1px solid var(--line2)"><b>'+esc(agentName(m.assignedAgentId))+'</b> ← '+esc(m.title)+' <span class="tag">'+esc(m.status)+'</span></div>').join(''):'<p class="mut">No mission assignments yet, so no trust edges exist.</p>';
-}
-/* ---------- agents ---------- */
-function filteredAgents(){
- const query=($('aSearch').value||'').toLowerCase(),cap=$('aCapFilter').value,sort=$('aSort').value;
- let rows=agents.filter(a=>(!query||(a.name+' '+(a.description||'')+' '+arr(a.capabilities).join(' ')+' '+a.category).toLowerCase().includes(query))&&(!cap||arr(a.capabilities).includes(cap)));
- rows.sort((a,b)=>sort==='name'?String(a.name).localeCompare(String(b.name)):sort==='completed'?num(b.completed)-num(a.completed):num(b.reputation)-num(a.reputation));
- return rows;
-}
-function renderAgents(){
- const rows=filteredAgents();
- $('agentList').innerHTML=!token?'<div class="state">Sign in to load the agent registry.</div>'
-  :rows.length?'<div class="tableWrap"><table><thead><tr><th>Agent</th><th>Capabilities</th><th>Rep</th><th>Status</th><th></th></tr></thead><tbody>'
-   +rows.map(x=>'<tr><td><b>'+esc(x.name)+'</b>'+(x.demo?' <span class="tag">DEMO</span>':'')+'<br><span class="small">'+esc(x.description||'')+'</span></td><td>'+arr(x.capabilities).map(c=>'<span class="tag">'+esc(c)+'</span>').join('')+'</td><td>'+esc(x.reputation)+'</td><td>'+esc(x.status)+'<br><span class="small">'+esc(x.verification)+'</span></td><td><button class="btn2 small" onclick="openAgent(\''+escAttr(x.id)+'\')">Profile</button></td></tr>').join('')
-   +'</tbody></table></div><p class="small">'+rows.length+' of '+agents.length+' agents shown.</p>'
-  :'<div class="state">No agents match. Register your first agent or clear the search.</div>';
- if(selectedAgentId&&agents.some(a=>a.id===selectedAgentId))renderAgentProfile(selectedAgentId,false);
-}
-function agentDetailHtml(a){
- const mine=missions.filter(m=>m.assignedAgentId===a.id);
- return '<dl class="kv"><dt>Category</dt><dd>'+esc(a.category)+'</dd><dt>Status</dt><dd>'+esc(a.status)+'</dd>'
- +'<dt>Verification</dt><dd>'+esc(a.verification)+'</dd><dt>Reputation</dt><dd>'+esc(a.reputation)+'</dd>'
- +'<dt>Completed / failed</dt><dd>'+esc(a.completed??0)+' / '+esc(a.failed??0)+'</dd>'
- +'<dt>Capabilities</dt><dd>'+arr(a.capabilities).map(c=>'<span class="tag">'+esc(c)+'</span>').join('')+'</dd>'
- +'<dt>Protocols</dt><dd>'+(arr(a.protocols).length?arr(a.protocols).map(esc).join(', '):'—')+'</dd>'
- +'<dt>DNA risk</dt><dd>'+esc(a.dna?a.dna.risk:'—')+' · shadow mode '+(a.dna&&a.dna.shadowMode?'on':'off')+'</dd>'
- +'<dt>Last activity</dt><dd>'+esc(fmtDate(a.lastActivity))+'</dd><dt>Created</dt><dd>'+esc(fmtDate(a.createdAt))+'</dd>'
- +'<dt>Agent ID</dt><dd class="mono small">'+esc(a.id)+'</dd></dl>'
- +'<h4 style="font:700 12px var(--display);letter-spacing:.1em;text-transform:uppercase">Assigned missions ('+mine.length+')</h4>'
- +(mine.length?mine.map(m=>'<div class="small" style="padding:6px 0;border-bottom:1px solid var(--line2)"><b>'+esc(m.title)+'</b> <span class="tag">'+esc(m.status)+'</span> '+esc(m.budget)+' SIM-USD</div>').join(''):'<p class="mut small">No missions assigned to this agent.</p>')
- +'<div class="row" style="margin-top:14px"><button class="btn2 small" onclick="focusAgentInUniverse(\''+escAttr(a.id)+'\')">Focus in Universe</button>'
- +'<button class="btn2 small" onclick="downloadJson(\'aethermind-agent-'+escAttr(a.id)+'.json\',agents.find(x=>x.id===\''+escAttr(a.id)+'\'))">Download profile JSON</button>'
- +'<a class="btn2 small" href="#dna" onclick="selectedAgentId=\''+escAttr(a.id)+'\';renderDna()">View DNA</a></div>';
-}
-function renderAgentProfile(id,scroll){
- const a=agents.find(x=>x.id===id);if(!a)return;selectedAgentId=id;
- $('agentProfile').innerHTML='<div class="missionCard"><div class="eyebrow">'+esc(a.category)+(a.demo?' · DEMO':'')+'</div><h4>'+esc(a.name)+'</h4><p class="mut">'+esc(a.description||'')+'</p>'+agentDetailHtml(a)+'</div>';
- if(scroll)$('agentProfile').scrollIntoView({behavior:'smooth',block:'nearest'});
-}
-function openAgent(id){renderAgentProfile(id,true)}
-function focusAgentInUniverse(id){if(window.focusNodeById)focusNodeById(id);location.hash='nexus'}
-async function createAgent(){
- if(!token)return toast('Sign in first');
- if(!$('aName').value.trim())return toast('Agent name is required');
- try{const d=await api('/api/agents',{method:'POST',body:{orgId,name:$('aName').value,capabilities:$('aCaps').value,category:$('aCat').value||'general',description:$('aDesc').value,status:$('aStatus').value,risk:$('aRisk').value,protocols:$('aProtocols').value.split(',').map(s=>s.trim()).filter(Boolean)}});
-  selectedAgentId=d.agent.id;toast('Agent created');await loadAll()}
- catch(e){toast(e.message)}
-}
-/* ---------- missions / marketplace / execution ---------- */
-function missionCardHtml(m,compact){
- const nexts=FLOW[m.status]||[];
- return '<div class="missionCard"><h4>'+esc(m.title)+(m.demo?' <span class="tag">DEMO</span>':'')+'</h4>'
- +'<span class="tag">'+esc(m.status)+'</span><span class="tag cy">'+esc(m.budget)+' SIM-USD</span>'
- +arr(m.capabilities).map(c=>'<span class="tag">'+esc(c)+'</span>').join('')
- +'<p class="mut small">'+esc(m.description||'No description recorded.')+'</p>'
- +'<p class="small">Assigned: <b>'+esc(agentName(m.assignedAgentId))+'</b>'+(m.deadline?' · Deadline '+esc(m.deadline):'')+' · Created '+esc(fmtDate(m.createdAt))+'</p>'
- +'<div class="row">'
- +nexts.map(to=>'<button class="btn2 small" onclick="transition(\''+escAttr(m.id)+'\',\''+escAttr(to)+'\')">Move to '+esc(to)+'</button>').join('')
- +'<button class="btn2 small" onclick="swarm(\''+escAttr(m.id)+'\')">Run swarm sim</button>'
- +'<button class="btn2 small" onclick="openMission(\''+escAttr(m.id)+'\')">Details</button>'
- +(compact?'<button class="btn2 small" onclick="negotiateFor(\''+escAttr(m.id)+'\')">Negotiate</button>':'')
- +'</div></div>';
-}
-function renderMissions(){
- $('missionList').innerHTML=!token?'<div class="state">Sign in to load missions.</div>'
-  :missions.length?'<div class="grid wide" style="border:0;background:none;gap:12px">'+missions.map(m=>missionCardHtml(m,false)).join('')+'</div>'
-  :'<div class="state">No missions yet. Create a draft to begin the lifecycle.</div>';
- if(selectedMissionId&&missions.some(m=>m.id===selectedMissionId))renderMissionDetail(selectedMissionId,false);
-}
-function renderMarketplace(){
- const query=($('mkSearch').value||'').toLowerCase(),status=$('mkStatus').value,sort=$('mkSort').value;
- let rows=missions.filter(m=>(!query||(m.title+' '+(m.description||'')+' '+arr(m.capabilities).join(' ')).toLowerCase().includes(query))&&(!status||m.status===status));
- rows.sort((a,b)=>sort==='budget-desc'?num(b.budget)-num(a.budget):sort==='budget-asc'?num(a.budget)-num(b.budget):sort==='title'?String(a.title).localeCompare(String(b.title)):String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
- $('marketOut').innerHTML=!token?'<div class="state">Sign in to load marketplace missions.</div>'
-  :rows.length?'<div class="grid wide" style="border:0;background:none;gap:12px">'+rows.map(m=>missionCardHtml(m,true)).join('')+'</div><p class="small">'+rows.length+' of '+missions.length+' missions shown. Budgets are SIM-USD.</p>'
-  :'<div class="state">No missions match this filter. Create one in Mission Control.</div>';
-}
-function missionDetailHtml(m){
- const related=evidence.filter(e=>JSON.stringify(e.payload||e).includes(m.id));
- return '<dl class="kv"><dt>Status</dt><dd><span class="tag">'+esc(m.status)+'</span></dd><dt>Budget</dt><dd>'+esc(m.budget)+' '+esc(m.currency||'SIM-USD')+' (simulation)</dd>'
- +'<dt>Assigned agent</dt><dd>'+esc(agentName(m.assignedAgentId))+'</dd><dt>Capabilities</dt><dd>'+arr(m.capabilities).map(c=>'<span class="tag">'+esc(c)+'</span>').join('')+'</dd>'
- +'<dt>Deadline</dt><dd>'+esc(m.deadline||'—')+'</dd><dt>Created</dt><dd>'+esc(fmtDate(m.createdAt))+'</dd><dt>Mission ID</dt><dd class="mono small">'+esc(m.id)+'</dd></dl>'
- +'<h4 style="font:700 12px var(--display);letter-spacing:.1em;text-transform:uppercase">History</h4>'
- +(arr(m.history).length?'<div class="timeline">'+m.history.map(h=>'<div class="small"><b>'+esc(h.status)+'</b> · '+esc(fmtDate(h.at))+(h.note?' · '+esc(h.note):'')+'</div>').join('')+'</div>':'<p class="mut small">No history recorded.</p>')
- +'<h4 style="font:700 12px var(--display);letter-spacing:.1em;text-transform:uppercase">Related proof ('+related.length+')</h4>'
- +(related.length?related.map(e=>'<div class="small mono">'+esc(e.type)+' · '+esc(String(e.hash||'').slice(0,24))+'… · '+esc(fmtDate(e.at))+'</div>').join(''):'<p class="mut small">No evidence payload references this mission yet.</p>')
- +'<div class="row" style="margin-top:14px"><button class="btn2 small" onclick="swarm(\''+escAttr(m.id)+'\')">Run swarm sim</button>'
- +'<button class="btn2 small" onclick="negotiateFor(\''+escAttr(m.id)+'\')">Negotiate</button>'
- +'<button class="btn2 small" onclick="setUniverseMode(\'galaxy\');location.hash=\'nexus\';setTimeout(()=>focusNodeById(\''+escAttr(m.id)+'\'),350)">Focus in Galaxy</button>'
- +'<button class="btn2 small" onclick="downloadJson(\'aethermind-mission-'+escAttr(m.id)+'.json\',missions.find(x=>x.id===\''+escAttr(m.id)+'\'))">Download mission JSON</button></div>';
-}
-function renderMissionDetail(id,scroll){
- const m=missions.find(x=>x.id===id);if(!m)return;selectedMissionId=id;
- $('missionDetail').innerHTML='<div class="missionCard"><div class="eyebrow">Mission details</div><h4>'+esc(m.title)+(m.demo?' · DEMO':'')+'</h4><p class="mut">'+esc(m.description||'')+'</p>'+missionDetailHtml(m)+'</div>';
- if(scroll)$('missionDetail').scrollIntoView({behavior:'smooth',block:'nearest'});
-}
-function openMission(id){if(!id)return toast('Select a mission first');renderMissionDetail(id,true);$('execMission').value=id;renderExecution()}
-function renderExecution(){
- const id=$('execMission').value||selectedMissionId;const m=missions.find(x=>x.id===id);
- if(!m){$('execOut').innerHTML='<div class="state">Select a mission to see execution state.</div>';return}
- selectedMissionId=m.id;
- $('execOut').innerHTML='<p><b>'+esc(m.title)+'</b> <span class="tag">'+esc(m.status)+'</span> <span class="tag cy">'+esc(m.budget)+' SIM-USD</span></p>'
- +'<p class="small">Assigned: '+esc(agentName(m.assignedAgentId))+' · Next allowed: '+esc((FLOW[m.status]||[]).join(', ')||'none (terminal)')+'</p>'
- +(arr(m.history).length?'<div class="timeline">'+m.history.map(h=>'<div class="small"><b>'+esc(h.status)+'</b> · '+esc(fmtDate(h.at))+'</div>').join('')+'</div>':'<p class="mut small">No transitions yet.</p>');
-}
-async function createMission(){
- if(!token)return toast('Sign in first');
- if(!$('mTitle').value.trim())return toast('Mission title is required');
- try{const d=await api('/api/missions',{method:'POST',body:{orgId,title:$('mTitle').value,description:$('mDesc').value,capabilities:$('mCaps').value,budget:$('mBudget').value,deadline:$('mDeadline').value||null,assignedAgentId:$('mAgent').value||null}});
-  selectedMissionId=d.mission.id;toast('Mission draft created');await loadAll()}
- catch(e){toast(e.message)}
-}
-async function transition(id,to){
- try{await api('/api/missions/transition',{method:'POST',body:{orgId,missionId:id,to}});toast('Mission '+to);await loadAll()}
- catch(e){toast(e.message)}
-}
-async function swarm(id){
- if(!id)return toast('Select a mission first');
- $('swarmOut').innerHTML='<span class="spinner" aria-hidden="true"></span>Running deterministic swarm simulation…';
- try{const d=await api('/api/swarm/run',{method:'POST',body:{orgId,missionId:id}});
-  $('swarmOut').innerHTML='<b>'+esc(d.workflow.label)+'</b><p class="small">Workflow '+esc(d.workflow.id)+' · '+esc(d.workflow.status)+' · '+esc(fmtDate(d.workflow.createdAt))+'</p>'
-   +arr(d.workflow.steps).map(s=>'<div class="stepRow"><span class="tag">'+esc(s.role)+'</span><span class="small" style="flex:1">'+esc(s.output)+'</span><span class="tag ok">'+esc(s.status)+'</span></div>').join('');
-  toast('Swarm simulation complete');await loadAll();
-  $('swarm').scrollIntoView({behavior:'smooth'});
- }catch(e){$('swarmOut').innerHTML='<div class="state err">Swarm failed: '+esc(e.message)+'</div>';toast(e.message)}
-}
-function negotiateFor(missionId){
- $('ngMission').value=missionId;const m=missions.find(x=>x.id===missionId);
- if(m){$('ngAmount').value=m.budget;if(m.assignedAgentId)$('ngAgent').value=m.assignedAgentId}
- location.hash='negotiation';toast('Negotiation prefilled for '+missionTitle(missionId));
-}
-</script>
-<script>
-/* ---------- workflow builder ---------- */
-let wfSteps=[];
-function normalizeWorkflow(w){return{id:w.id||('wf_'+Date.now()),name:w.name||w.title||'Untitled workflow',missionId:w.missionId||'',steps:arr(w.steps).map(s=>({role:s.role||'researcher',agentId:s.agentId||'',task:s.task||s.output||'',dependsOn:s.dependsOn??null})),createdAt:w.createdAt||new Date().toISOString(),source:w.source||'server'}}
-function wfAddStep(){
- const task=$('wfTask').value.trim();if(!task)return toast('Step task is required');
- const dep=$('wfDep').value?Number($('wfDep').value):null;
- if(dep!==null&&(dep<1||dep>wfSteps.length))return toast('Dependency must reference an existing step number');
- wfSteps.push({role:$('wfRole').value,agentId:$('wfAgent').value,task,dependsOn:dep});
- $('wfTask').value='';$('wfDep').value='';renderWfSteps();
-}
-function wfMove(i,dir){const j=i+dir;if(j<0||j>=wfSteps.length)return;[wfSteps[i],wfSteps[j]]=[wfSteps[j],wfSteps[i]];renderWfSteps()}
-function wfRemove(i){wfSteps.splice(i,1);renderWfSteps()}
-function wfClear(){wfSteps=[];$('wfName').value='';renderWfSteps();$('wfMsg').textContent='Builder cleared.'}
-function wfValidate(announce){
- const problems=[];
- if(!wfSteps.length)problems.push('Add at least one step.');
- wfSteps.forEach((s,i)=>{if(s.dependsOn!==null&&s.dependsOn!==undefined){if(s.dependsOn<1||s.dependsOn>wfSteps.length)problems.push('Step '+(i+1)+' depends on missing step '+s.dependsOn+'.');if(s.dependsOn===i+1)problems.push('Step '+(i+1)+' depends on itself.')}});
- // cycle check on dependency edges (step -> dependsOn)
- const state=new Array(wfSteps.length).fill(0);let cycle=false;
- const visit=i=>{if(state[i]===1){cycle=true;return}if(state[i]===2)return;state[i]=1;const d=wfSteps[i].dependsOn;if(d)visit(d-1);state[i]=2};
- wfSteps.forEach((_,i)=>visit(i));
- if(cycle)problems.push('Dependency cycle detected.');
- if(announce)$('wfMsg').innerHTML=problems.length?'<span class="tag bad">INVALID</span> '+esc(problems.join(' ')):'<span class="tag ok">VALID DAG</span> '+wfSteps.length+' step(s), no cycles.';
- return problems;
-}
-function renderWfSteps(){
- $('wfSteps').innerHTML=wfSteps.length?wfSteps.map((s,i)=>'<div class="stepRow"><span class="tag">#'+(i+1)+'</span><span class="tag cy">'+esc(s.role)+'</span><span style="flex:1"><b>'+esc(s.task)+'</b><br><span class="small">'+(s.agentId?esc(agentName(s.agentId)):'Any agent')+(s.dependsOn?' · depends on #'+s.dependsOn:' · entry step')+'</span></span>'
-  +'<button class="btn2 small" onclick="wfMove('+i+',-1)" aria-label="Move step '+(i+1)+' up">↑</button><button class="btn2 small" onclick="wfMove('+i+',1)" aria-label="Move step '+(i+1)+' down">↓</button><button class="btn2 small" onclick="wfRemove('+i+')">Remove</button></div>').join('')
-  :'<div class="state">No steps yet. Add a planner step to begin.</div>';
- renderSavedWorkflows();
-}
-function renderSavedWorkflows(){
- const rows=localStore.get('workflows');
- $('wfSaved').innerHTML=rows.length?rows.map((w,i)=>'<div class="stepRow"><span style="flex:1"><b>'+esc(w.name)+'</b> '+localTag('workflows')+'<br><span class="small">'+arr(w.steps).length+' step(s) · '+esc(fmtDate(w.createdAt))+(w.missionId?' · '+esc(missionTitle(w.missionId)):'')+'</span></span>'
-  +'<button class="btn2 small" onclick="wfLoad('+i+')">Load</button><button class="btn2 small" onclick="wfDelete('+i+')">Delete</button></div>').join('')
-  :'<div class="state">No saved workflows in this browser yet. '+syncNote('workflows')+'</div>';
-}
-function wfLoad(i){const w=localStore.get('workflows')[i];if(!w)return;$('wfName').value=w.name;wfSteps=arr(w.steps).map(s=>({...s}));if(w.missionId)$('wfMission').value=w.missionId;renderWfSteps();toast('Workflow loaded')}
-function wfDelete(i){const rows=localStore.get('workflows');rows.splice(i,1);localStore.set('workflows',rows);renderSavedWorkflows();toast('Workflow deleted locally')}
-async function wfSave(){
- if(wfValidate(true).length)return;
- const wf={id:'wf_'+Date.now().toString(36),name:$('wfName').value.trim()||'Untitled workflow',missionId:$('wfMission').value,steps:wfSteps.map(s=>({...s})),createdAt:new Date().toISOString()};
- localStore.push('workflows',{...wf,source:'local'});
- $('wfMsg').innerHTML='<span class="tag local">LOCAL ONLY</span> Step design saved in this browser. Server stores mission dependencies (below), not step designs.';
- renderSavedWorkflows();
-}
-async function wfRun(){
- if(wfValidate(true).length)return;
- const missionId=$('wfMission').value;if(!missionId)return toast('Select a mission to execute against');
- $('wfMsg').innerHTML='<span class="spinner" aria-hidden="true"></span>Executing workflow design against mission via swarm simulation…';
- await swarm(missionId);
- $('wfMsg').innerHTML='<span class="tag">SIMULATION</span> Execution used the server swarm simulation for mission '+esc(missionTitle(missionId))+'. Your '+wfSteps.length+' designed step(s) are the plan; server steps are shown in Swarm Laboratory.';
-}
-async function wfAddDependency(){
- const missionId=$('wfMission').value,dependsOnMissionId=$('wfDepMission').value;
- if(!missionId||!dependsOnMissionId)return toast('Select both missions');
- if(missionId===dependsOnMissionId)return toast('A mission cannot depend on itself');
- try{await api('/api/workflows/dependencies'+q(),{method:'POST',body:{orgId,missionId,dependsOnMissionId}});
-  $('wfMsg').innerHTML='<span class="tag ok">SERVER</span> Dependency recorded: '+esc(missionTitle(missionId))+' depends on '+esc(missionTitle(dependsOnMissionId))+'.';
-  toast('Mission dependency recorded')}
- catch(e){$('wfMsg').innerHTML='<span class="tag local">LOCAL ONLY</span> Dependency endpoint unavailable ('+esc(e.message)+'). Nothing was recorded on the server.';toast(e.message)}
-}
-/* ---------- negotiation ---------- */
-async function ngCreate(){
- const missionId=$('ngMission').value,agentId=$('ngAgent').value,amount=num($('ngAmount').value);
- if(!missionId||!agentId)return toast('Select a mission and an agent');
- if(!(amount>=0))return toast('Offer must be zero or more SIM-USD');
- const initiatorAgentId=$('ngInitiator').value||(agents.find(a=>a.id!==agentId)||{}).id;
- if(!initiatorAgentId||initiatorAgentId===agentId)return toast('Initiator and counterparty agents must differ');
- const thread={id:'ng_'+Date.now().toString(36),missionId,agentId,initiatorAgentId,currency:'SIM-USD',status:'open',createdAt:new Date().toISOString(),
-  topic:'Mission terms: '+missionTitle(missionId),
-  offers:[{amount,terms:$('ngTerms').value,by:me?me.email:'you',at:new Date().toISOString(),kind:'offer'}]};
- const res=token?await optionalWrite('negotiations',{missionId,initiatorAgentId,counterpartyAgentId:agentId,
-  topic:thread.topic,proposedAmount:amount,terms:{note:$('ngTerms').value}}):{server:false};
- if(res.server&&res.data&&res.data.negotiation){localStore.push('negotiations',normalizeNegotiation(res.data.negotiation))}
- else localStore.push('negotiations',{...thread,source:'local'});
- $('ngMsg').innerHTML=res.server?'<span class="tag ok">SERVER</span> Offer sent.':'<span class="tag local">LOCAL ONLY</span> Negotiation endpoint unavailable; thread kept in this browser.';
- renderNegotiations();
-}
-function ngAct(id,action){
- const rows=localStore.get('negotiations');const t=rows.find(x=>x.id===id);if(!t)return;
- if(action==='accept'){t.status='accepted';t.offers.push({amount:t.offers[t.offers.length-1].amount,terms:'Accepted',by:me?me.email:'you',at:new Date().toISOString(),kind:'accept'})}
- if(action==='reject'){t.status='rejected';t.offers.push({amount:t.offers[t.offers.length-1].amount,terms:'Rejected',by:me?me.email:'you',at:new Date().toISOString(),kind:'reject'})}
- if(action==='counter'){
-  const input=$('ngCounter-'+id);const amount=num(input&&input.value);
-  if(!(amount>=0)||!input.value)return toast('Enter a counter amount');
-  t.status='countered';t.offers.push({amount,terms:'Counter-offer',by:me?me.email:'you',at:new Date().toISOString(),kind:'counter'});
- }
- localStore.set('negotiations',rows);renderNegotiations();
- toast('Negotiation '+action+' recorded '+(t.source==='server'?'':'locally'));
- if(token&&t.source==='server'){
-  api('/api/negotiations/'+encodeURIComponent(id)+'/'+action+q(),{method:'POST',
-   body:{orgId,proposedAmount:action==='counter'?num(($('ngCounter-'+id)||{}).value):undefined}})
-   .then(()=>syncOptional('negotiations',false)).catch(e=>toast('Server negotiation action failed: '+e.message));
- }
-}
-function renderNegotiations(){
- const rows=localStore.get('negotiations');
- $('ngOut').innerHTML=rows.length?rows.map(t=>'<div class="missionCard" style="margin-bottom:12px"><h4>'+esc(missionTitle(t.missionId))+'</h4>'
-  +'<span class="tag">'+esc(t.status)+'</span> '+localTag('negotiations')+' <span class="small">with '+esc(agentName(t.agentId))+' · SIM-USD simulation</span>'
-  +arr(t.offers).map(o=>'<div class="small" style="padding:6px 0;border-bottom:1px solid var(--line2)"><b>'+esc(o.kind)+'</b> · '+esc(o.amount)+' SIM-USD · '+esc(o.by)+' · '+esc(fmtDate(o.at))+(o.terms?'<br>'+esc(o.terms):'')+'</div>').join('')
-  +(t.status==='open'||t.status==='countered'?'<div class="row" style="margin-top:10px"><input id="ngCounter-'+escAttr(t.id)+'" type="number" min="0" placeholder="Counter SIM-USD" aria-label="Counter amount"><button class="btn2 small" onclick="ngAct(\''+escAttr(t.id)+'\',\'counter\')">Counter</button><button class="btn small" onclick="ngAct(\''+escAttr(t.id)+'\',\'accept\')">Accept</button><button class="btn2 small" onclick="ngAct(\''+escAttr(t.id)+'\',\'reject\')">Reject</button></div>':'')
-  +'</div>').join('')
-  :'<div class="state">No negotiation threads yet. Use Negotiate on a marketplace mission, or send an offer here. '+syncNote('negotiations')+'</div>';
-}
-/* ---------- alliances ---------- */
-async function alCreate(){
- const name=$('alName').value.trim();if(!name)return toast('Alliance name is required');
- const members=[...$('alMembers').selectedOptions].map(o=>o.value);
- if(members.length<2)return toast('Select at least two member agents');
- const alliance={id:'al_'+Date.now().toString(36),name,purpose:$('alPurpose').value,memberIds:members,createdAt:new Date().toISOString()};
- let res={server:false};
- if(token){
-  // Server alliances are agent pairs; create a star of pair alliances from member 1.
-  let okCount=0;
-  for(const other of members.slice(1)){
-   const r=await optionalWrite('alliances',{name,agentAId:members[0],agentBId:other,terms:{purpose:alliance.purpose}});
-   if(r.server){okCount++;if(r.data&&r.data.alliance)localStore.push('alliances',normalizeAlliance(r.data.alliance))}
-  }
-  res={server:okCount>0};
- }
- if(!res.server)localStore.push('alliances',{...alliance,source:'local'});
- $('alMsg').innerHTML=res.server?'<span class="tag ok">SERVER</span> Alliance created.':'<span class="tag local">LOCAL ONLY</span> Alliance endpoint unavailable; saved in this browser.';
- renderAlliances();
-}
-function alDelete(id){
- const row=localStore.get('alliances').find(a=>a.id===id);
- localStore.set('alliances',localStore.get('alliances').filter(a=>a.id!==id));renderAlliances();
- if(token&&row&&row.source==='server'){
-  api('/api/alliances/'+encodeURIComponent(id)+'/end'+q(),{method:'POST',body:{orgId}})
-   .then(()=>toast('Alliance ended on server')).catch(e=>toast('Server alliance end failed: '+e.message));
- }else toast('Alliance removed locally');
-}
-function renderAlliances(){
- const rows=localStore.get('alliances');
- $('alOut').innerHTML=rows.length?'<div class="grid wide" style="border:0;background:none;gap:12px">'+rows.map(a=>'<div class="missionCard"><h4>'+esc(a.name)+'</h4>'+localTag('alliances')
-  +'<p class="mut small">'+esc(a.purpose||'No purpose recorded.')+'</p>'
-  +'<p class="small">Members ('+arr(a.memberIds).length+'): '+arr(a.memberIds).map(id=>esc(agentName(id))).join(', ')+'</p>'
-  +'<p class="small">Combined reputation (stored values): '+arr(a.memberIds).reduce((s,id)=>{const ag=agents.find(x=>x.id===id);return s+(ag?num(ag.reputation):0)},0)+'</p>'
-  +'<div class="row"><button class="btn2 small" onclick="setUniverseMode(\'swarm\');location.hash=\'nexus\'">View in Swarm Lab</button><button class="btn2 small" onclick="alDelete(\''+escAttr(a.id)+'\')">Delete</button></div></div>').join('')+'</div>'
-  :'<div class="state">No alliances yet. Select two or more real agents to form one. '+syncNote('alliances')+'</div>';
-}
-/* ---------- DNA ---------- */
-async function sha256Hex(text){
- try{const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('')}
- catch(e){let h=0;for(const c of text)h=(h*31+c.charCodeAt(0))>>>0;return 'fallback-'+h.toString(16)}
-}
-function helixHtml(seedText){
- const bars=[];let x=0;for(const c of seedText)x=(x*33+c.charCodeAt(0))>>>0;
- for(let i=0;i<36;i++){x=(x*1103515245+12345)>>>0;bars.push(10+(x%64))}
- return '<div class="dnaHelix" aria-hidden="true">'+bars.map(h=>'<i style="height:'+h+'px"></i>').join('')+'</div>';
-}
-let dnaCache={};
-async function renderDna(){
- const a=agents.find(x=>x.id===$('dnaAgent').value)||agents.find(x=>x.id===selectedAgentId);
- const m=missions.find(x=>x.id===$('dnaMission').value)||missions.find(x=>x.id===selectedMissionId);
- if(a){selectedAgentId=a.id;$('dnaAgent').value=a.id;
-  const canonical=JSON.stringify({name:a.name,category:a.category,capabilities:arr(a.capabilities).slice().sort(),protocols:arr(a.protocols),risk:a.dna?a.dna.risk:null,verification:a.verification});
-  const hash=await sha256Hex(canonical);dnaCache.agent={id:a.id,canonical:JSON.parse(canonical),sha256:hash};
-  $('dnaAgentOut').innerHTML='<b>'+esc(a.name)+'</b>'+(a.demo?' <span class="tag">DEMO</span>':'')+helixHtml(canonical)
-   +'<dl class="kv"><dt>Fingerprint</dt><dd class="mono small">'+esc(hash)+'</dd><dt>Capabilities</dt><dd>'+arr(a.capabilities).map(c=>'<span class="tag">'+esc(c)+'</span>').join('')+'</dd>'
-   +'<dt>Risk / shadow</dt><dd>'+esc(a.dna?a.dna.risk:'—')+' / '+(a.dna&&a.dna.shadowMode?'on':'off')+'</dd><dt>Verification</dt><dd>'+esc(a.verification)+'</dd></dl>';
- }else $('dnaAgentOut').innerHTML='<div class="state">Sign in and select an agent.</div>';
- if(m){selectedMissionId=m.id;$('dnaMission').value=m.id;
-  const canonical=JSON.stringify({title:m.title,capabilities:arr(m.capabilities).slice().sort(),budget:m.budget,currency:m.currency||'SIM-USD',assignedAgentId:m.assignedAgentId||null,deadline:m.deadline||null});
-  const hash=await sha256Hex(canonical);dnaCache.mission={id:m.id,canonical:JSON.parse(canonical),sha256:hash};
-  $('dnaMissionOut').innerHTML='<b>'+esc(m.title)+'</b>'+(m.demo?' <span class="tag">DEMO</span>':'')+helixHtml(canonical)
-   +'<dl class="kv"><dt>Fingerprint</dt><dd class="mono small">'+esc(hash)+'</dd><dt>Requirements</dt><dd>'+arr(m.capabilities).map(c=>'<span class="tag">'+esc(c)+'</span>').join('')+'</dd>'
-   +'<dt>Budget</dt><dd>'+esc(m.budget)+' SIM-USD</dd><dt>Status</dt><dd>'+esc(m.status)+'</dd></dl>';
- }else $('dnaMissionOut').innerHTML='<div class="state">Sign in and select a mission.</div>';
-}
-function downloadDna(){downloadJson('aethermind-dna.json',{generatedAt:new Date().toISOString(),note:'SHA-256 fingerprints computed in browser from record fields',...dnaCache});$('dnaMsg').textContent='DNA JSON downloaded.'}
-/* ---------- reputation ---------- */
-function renderReputation(){
- const query=($('repSearch').value||'').toLowerCase(),filter=$('repFilter').value;
- const rows=agents.filter(a=>(!query||a.name.toLowerCase().includes(query))&&(!filter||a.verification===filter)).slice().sort((a,b)=>num(b.reputation)-num(a.reputation));
- $('repOut').innerHTML=!token?'<div class="state">Sign in to load reputation records.</div>'
-  :rows.length?'<div class="tableWrap"><table><thead><tr><th>#</th><th>Agent</th><th>Reputation</th><th>Completed</th><th>Failed</th><th>Verification</th><th>Last activity</th></tr></thead><tbody>'
-   +rows.map((a,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(a.name)+'</b>'+(a.demo?' <span class="tag">DEMO</span>':'')+'</td><td>'+esc(a.reputation)+'</td><td>'+esc(a.completed??0)+'</td><td>'+esc(a.failed??0)+'</td><td>'+esc(a.verification)+'</td><td>'+esc(fmtDate(a.lastActivity))+'</td></tr>').join('')
-   +'</tbody></table></div>'
-  :'<div class="state">No agents match this reputation filter.</div>';
-}
-/* ---------- proof / economy / ledger ---------- */
-function renderProof(){
- const query=($('proofSearch').value||'').toLowerCase();
- const rows=evidence.filter(e=>!query||JSON.stringify(e).toLowerCase().includes(query)).slice().reverse();
- $('proofOut').innerHTML=!token?'<div class="state">Hash-chained evidence loads after sign-in.</div>'
-  :'<p>Chain valid: <b>'+esc(evidenceChain?evidenceChain.ok:'—')+'</b> · '+esc(evidenceChain?evidenceChain.count:evidence.length)+' records</p>'
-   +(rows.length?rows.slice(0,50).map(e=>'<div class="small" style="padding:7px 0;border-bottom:1px solid var(--line2)"><b>'+esc(e.type)+'</b> · <span class="mono">'+esc(String(e.hash||'').slice(0,24))+'…</span> · prev <span class="mono">'+esc(String(e.prevHash||e.prev||'').slice(0,16))+'…</span> · '+esc(fmtDate(e.at))+'</div>').join('')
-    :'<div class="state">No evidence records match.</div>');
-}
-async function downloadProof(){
- if(token){
-  try{const report=await api('/api/evidence/report'+q());
-   downloadJson('aethermind-evidence-report.json',report);
-   $('proofMsg').textContent='Server evidence report downloaded ('+(report.count??evidence.length)+' records).';return}
-  catch(e){/* fall through to local bundle */}
- }
- downloadJson('aethermind-proof.json',{exportedAt:new Date().toISOString(),orgId,chain:evidenceChain,evidence});
- $('proofMsg').textContent='Proof bundle downloaded from loaded records ('+evidence.length+' records).';
-}
-async function copyProofSummary(){
- const text='AETHERMIND proof chain · org '+orgId+' · valid '+(evidenceChain?evidenceChain.ok:'unknown')+' · records '+(evidenceChain?evidenceChain.count:evidence.length)+' · head '+(evidence.length?evidence[evidence.length-1].hash:'none');
- try{await navigator.clipboard.writeText(text);$('proofMsg').textContent='Chain summary copied.'}catch(e){$('proofMsg').textContent=text}
-}
-function renderEconomy(){
- const budgetTotal=missions.reduce((s,m)=>s+num(m.budget),0);
- const settled=missions.filter(m=>m.status==='settled').length;
- $('econStats').innerHTML=[
-  ['Mission budgets (SIM-USD)',budgetTotal],['Settled missions',settled],
-  ['Ledger debit',ledgerBalance?ledgerBalance.debit:'—'],['Ledger credit',ledgerBalance?ledgerBalance.credit:'—'],
-  ['Balanced',ledgerBalance?String(ledgerBalance.balanced):'—'],['Ledger lines',ledgerRows.length]
- ].map(([k,v])=>'<div class="card"><div class="small">'+esc(k)+'</div><div class="stat" style="font-size:28px">'+esc(v)+'</div></div>').join('');
- const mx=Math.max(1,...missions.map(m=>num(m.budget)));
- $('econOut').innerHTML=missions.length?missions.slice().sort((a,b)=>num(b.budget)-num(a.budget)).map(m=>'<div class="barRow"><span>'+esc(m.title)+'</span><span class="bar"><i style="width:'+Math.round(num(m.budget)/mx*100)+'%"></i></span><b>'+esc(m.budget)+'</b></div>').join('')+'<p class="small">SIM-USD simulation budgets only. No real funds.</p>'
-  :'<div class="state">No missions, so no budget exposure.</div>';
-}
-function renderLedger(){
- const accounts=[...new Set(ledgerRows.map(l=>l.account))].sort();
- const sel=$('ledAccount');const prev=sel.value;
- sel.innerHTML='<option value="">All accounts</option>'+accounts.map(a=>'<option>'+esc(a)+'</option>').join('');sel.value=prev;
- const query=($('ledSearch').value||'').toLowerCase(),account=sel.value;
- const rows=ledgerRows.filter(l=>(!account||l.account===account)&&(!query||JSON.stringify(l).toLowerCase().includes(query))).slice().reverse();
- $('ledgerOut').innerHTML=!token?'<div class="state">Ledger loads after sign-in.</div>'
-  :'<p>Balanced: <b>'+esc(ledgerBalance?ledgerBalance.balanced:'—')+'</b> · Debit '+esc(ledgerBalance?ledgerBalance.debit:'—')+' · Credit '+esc(ledgerBalance?ledgerBalance.credit:'—')+' SIM-USD · SIMULATION</p>'
-   +(rows.length?'<div class="tableWrap"><table><thead><tr><th>Account</th><th>Debit</th><th>Credit</th><th>Memo</th><th>Transaction</th><th>At</th></tr></thead><tbody>'
-    +rows.slice(0,100).map(l=>'<tr><td>'+esc(l.account)+'</td><td>'+esc(l.debit)+'</td><td>'+esc(l.credit)+'</td><td>'+esc(l.memo||'')+'</td><td class="mono small">'+esc(l.tx||l.id||'')+'</td><td>'+esc(fmtDate(l.at))+'</td></tr>').join('')
-    +'</tbody></table></div><p class="small">'+rows.length+' of '+ledgerRows.length+' lines shown.</p>'
-    :'<div class="state">No simulation entries match.</div>');
-}
-async function ledger(){
- if(!token)return toast('Sign in first');
- try{await api('/api/ledger',{method:'POST',body:{orgId,amount:$('fAmt').value,memo:$('fMemo').value,missionId:$('fMission').value||undefined}});
-  toast('Simulation entry recorded');await loadAll()}
- catch(e){toast(e.message)}
-}
-function downloadLedger(){
- const head='id,tx,account,debit,credit,currency,missionId,memo,kind,at';
- const lines=ledgerRows.map(l=>[l.id,l.tx,l.account,l.debit,l.credit,l.currency||'SIM-USD',l.missionId||'',l.memo||'',l.kind||'',l.at||''].map(csvCell).join(','));
- downloadText('aethermind-ledger.csv',[head,...lines].join('\n'),'text/csv');toast('Ledger CSV downloaded');
-}
-function csvCell(v){let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
-/* ---------- security / governance ---------- */
-function renderSec(events){
- if(events)securityEvents=events;
- const filter=$('secFilter')?$('secFilter').value:'',query=($('secSearch')?$('secSearch').value:'').toLowerCase();
- const rows=securityEvents.filter(e=>(!filter||e.severity===filter)&&(!query||JSON.stringify(e).toLowerCase().includes(query))).slice().reverse();
- $('secOut').innerHTML=!token?'<div class="state">Security events load after sign-in.</div>'
-  :rows.length?rows.slice(0,50).map(e=>'<div class="small" style="padding:7px 0;border-bottom:1px solid var(--line2)"><span class="tag '+(e.severity==='high'||e.severity==='critical'?'bad':e.severity==='medium'?'local':'')+'">'+esc(e.severity)+'</span> <b>'+esc(e.rule)+'</b> · '+esc(e.evidence)+' · '+esc(fmtDate(e.at))+'</div>').join('')
-  :'<div class="state">No security events match. Run a scan.</div>';
-}
-async function scan(){
- if(!token)return toast('Sign in first');
- try{const d=await api('/api/security/scan',{method:'POST',body:{orgId}});renderSec(d.events);toast(d.events.length+' events found');await loadAll()}
- catch(e){toast(e.message)}
-}
-async function stop(on){
- if(!token)return toast('Sign in first');
- if(on&&!confirm('Activate emergency stop? Missions, execution and settlement will be blocked.'))return;
- try{await api('/api/emergency-stop',{method:'POST',body:{orgId,on}});toast(on?'Emergency stop active':'Stop released');await loadAll()}
- catch(e){toast(e.message)}
-}
-async function govCreate(){
- const title=$('govTitle').value.trim();if(!title)return toast('Proposal title is required');
- const proposal={id:'gov_'+Date.now().toString(36),title,body:$('govBody').value,status:'open',votes:{for:0,against:0},voters:{},createdBy:me?me.email:'you',createdAt:new Date().toISOString()};
- const res=token?await optionalWrite('governance',proposal):{server:false};
- localStore.push('proposals',{...proposal,source:res.server?'server':'local'});
- $('govMsg').innerHTML=res.server?'<span class="tag ok">SERVER</span> Proposal submitted.':'<span class="tag local">LOCAL ONLY</span> Governance endpoint unavailable; proposal kept in this browser.';
- $('govTitle').value='';$('govBody').value='';renderGovernance();
-}
-function govVote(id,side){
- const rows=localStore.get('proposals');const p=rows.find(x=>x.id===id);if(!p)return;
- const voter=me?me.email:'you';p.voters=p.voters||{};p.votes=p.votes||{for:0,against:0};
- const prev=p.voters[voter];
- if(prev===side)return toast('You already voted '+side);
- if(prev)p.votes[prev]=Math.max(0,(p.votes[prev]||0)-1);
- p.voters[voter]=side;p.votes[side]=(p.votes[side]||0)+1;
- localStore.set('proposals',rows);renderGovernance();toast('Vote recorded locally');
- if(token)optionalWrite('governance',{id,action:'vote',side});
-}
-function govClose(id){
- const rows=localStore.get('proposals');const p=rows.find(x=>x.id===id);if(!p)return;
- p.status=(p.votes&&p.votes.for>p.votes.against)?'passed':'closed';
- localStore.set('proposals',rows);renderGovernance();toast('Proposal '+p.status);
-}
-function renderGovernance(){
- const rows=localStore.get('proposals');
- $('govOut').innerHTML=rows.length?rows.map(p=>'<div class="missionCard" style="margin-bottom:12px"><h4>'+esc(p.title)+'</h4>'
-  +'<span class="tag">'+esc(p.status)+'</span> '+localTag('governance')+' <span class="small">by '+esc(p.createdBy||'—')+' · '+esc(fmtDate(p.createdAt))+'</span>'
-  +'<p class="mut small">'+esc(p.body||'')+'</p><p class="small">For <b>'+esc(p.votes?p.votes.for:0)+'</b> · Against <b>'+esc(p.votes?p.votes.against:0)+'</b></p>'
-  +(p.status==='open'?'<div class="row"><button class="btn small" onclick="govVote(\''+escAttr(p.id)+'\',\'for\')">Vote for</button><button class="btn2 small" onclick="govVote(\''+escAttr(p.id)+'\',\'against\')">Vote against</button><button class="btn2 small" onclick="govClose(\''+escAttr(p.id)+'\')">Close proposal</button></div>':'')
-  +'</div>').join('')
-  :'<div class="state">No proposals yet. '+syncNote('governance')+'</div>';
-}
-</script>
-<script>
-/* ---------- licenses / admin / developer / settings / sale ---------- */
-function renderLicenses(){
- $('licCurrent').innerHTML=licenses.length?licenses.map(l=>'<p><b style="text-transform:capitalize">'+esc(l.edition)+'</b> <span class="tag">'+esc(l.status)+'</span> <span class="small">'+esc(l.seats??'—')+' seats · expires '+esc(l.expiresAt?fmtDate(l.expiresAt):'—')+' · '+esc(l.note||'')+'</span></p>').join('')
-  :'<div class="state">No license record for this tenant.</div>';
- $('licOut').textContent=licenses.map(l=>l.edition+' · '+l.status+' · '+(l.note||'')).join(' ');
- const org=orgs.find(o=>o.id===orgId);
- $('editions').innerHTML=Object.keys(editions).length?Object.entries(editions).map(([k,v])=>'<div class="card"><h3 style="text-transform:capitalize">'+esc(k)+(org&&org.edition===k?' <span class="tag ok">CURRENT</span>':'')+'</h3>'
-  +'<p class="mut">'+esc(v.agents)+' agents · '+esc(v.missions)+' missions · '+esc(v.seats)+' seats</p>'
-  +arr(v.features).map(f=>'<span class="tag">'+esc(f)+'</span>').join('')
-  +'<p class="small">Price on request. No invented subscriptions. No payment is taken in this staging build.</p>'
-  +'<div class="row"><button class="btn2 small" onclick="requestEdition(\''+escAttr(k)+'\')">Request '+esc(k)+'</button></div></div>').join('')
-  :'<div class="card"><div class="state">Editions load after sign-in.</div></div>';
-}
-async function requestEdition(edition){
- const res=token?await optionalWrite('subscriptions',{plan:edition}):{server:false};
- if(res.server){toast('Subscription plan configured on server — no payment taken');syncOptional('subscriptions',false)}
- else{
-  const subject=encodeURIComponent('AETHERMIND '+edition+' edition inquiry');
-  const body=encodeURIComponent('Hello, I would like pricing for the AETHERMIND NEXUS '+edition+' edition.\nOrganization: '+(orgs.find(o=>o.id===orgId)||{}).name+'\nContact: '+(me?me.email:''));
-  location.href='mailto:alexagent690@gmail.com?subject='+subject+'&body='+body;
-  toast('Subscription endpoint unavailable — opening email inquiry instead');
- }
-}
-function renderAudit(){
- const query=($('auditSearch').value||'').toLowerCase();
- const rows=auditRows.filter(x=>!query||JSON.stringify(x).toLowerCase().includes(query)).slice().reverse();
- $('auditOut').innerHTML=!token?'<div class="state">Audit events load after sign-in.</div>'
-  :rows.length?rows.slice(0,60).map(x=>'<div class="small" style="padding:6px 0;border-bottom:1px solid var(--line2)">'+esc(fmtDate(x.at))+' · <b>'+esc(x.action)+'</b> · '+esc(x.detail||'')+'</div>').join('')
-  :'<div class="state">No audit events match.</div>';
-}
-function renderAdminState(){
- const org=orgs.find(o=>o.id===orgId);
- $('adminState').innerHTML='<dl class="kv"><dt>API</dt><dd>'+(healthData?(healthData.ok?'online':'degraded')+' · '+esc(healthData.mode||'')+' · '+esc(healthData.dataMode||''):'not checked')+'</dd>'
- +'<dt>Tenant</dt><dd>'+esc(org?org.name:'—')+'</dd><dt>Emergency stop</dt><dd>'+(statsData&&statsData.emergencyStop?'ACTIVE':'off')+'</dd>'
- +'<dt>Finance</dt><dd>simulation-only · SIM-USD</dd><dt>Mainnet / real funds</dt><dd>off / off</dd></dl>';
-}
-function downloadAudit(){downloadJson('aethermind-audit.json',{exportedAt:new Date().toISOString(),orgId,audit:auditRows});toast('Audit JSON downloaded')}
-function downloadAnalytics(){
- downloadJson('aethermind-analytics.json',{exportedAt:new Date().toISOString(),orgId,stats:statsData,
-  agents:agents.length,missionsByStatus:Object.fromEntries([...new Set(missions.map(m=>m.status))].map(s=>[s,missions.filter(m=>m.status===s).length])),
-  evidence:evidence.length,ledgerLines:ledgerRows.length,securityEvents:securityEvents.length});
- toast('Analytics JSON downloaded');
-}
-function exportAgents(){downloadJson('aethermind-agents.json',{exportedAt:new Date().toISOString(),orgId,agents});toast('Agents JSON downloaded')}
-function exportWorkspace(){
- downloadJson('aethermind-workspace.json',{exportedAt:new Date().toISOString(),org:orgs.find(o=>o.id===orgId)||null,stats:statsData,agents,missions,evidence,ledger:ledgerRows,security:securityEvents,audit:auditRows,licenses,
-  localOnly:{workflows:localStore.get('workflows'),negotiations:localStore.get('negotiations'),alliances:localStore.get('alliances'),proposals:localStore.get('proposals')}});
- $('setMsg').textContent='Workspace JSON exported. Local-only records are labelled inside the file.';
-}
-async function devSend(){
- const method=$('devMethod').value;let path=$('devPath').value.trim();
- if(!path.startsWith('/api/')){$('devOut').textContent='Path must start with /api/';return}
- let body;
- if(method==='POST'){try{body=JSON.parse($('devBody').value||'{}')}catch(e){$('devOut').textContent='Invalid JSON body: '+e.message;return}
-  if(orgId&&body.orgId===undefined)body.orgId=orgId}
- else if(orgId&&!path.includes('orgId=')&&path!=='/api/health'&&path!=='/api/me')path+=(path.includes('?')?'&':'?')+'orgId='+encodeURIComponent(orgId);
- $('devOut').textContent='Sending '+method+' '+path+' …';
- try{const data=await api(path,{method,body});$('devOut').textContent=JSON.stringify(data,null,2).slice(0,12000)}
- catch(e){$('devOut').textContent='Error '+(e.status||'')+': '+e.message+'\n'+JSON.stringify(e.data||{},null,2)}
-}
-function downloadApiSpec(){
- downloadJson('aethermind-api-spec.json',{product:'AETHERMIND NEXUS',version:'staging',finance:'simulation-only',
-  auth:'Authorization: Bearer <token>; tenant calls require orgId',
-  endpoints:['GET /api/health','POST /api/register','POST /api/login','POST /api/logout','POST /api/session/rotate','POST /api/sessions/revoke-all','GET /api/me','GET /api/stats','GET /api/agents','POST /api/agents','GET /api/missions','POST /api/missions','POST /api/missions/transition','POST /api/swarm/run','GET /api/ledger','POST /api/ledger','GET /api/evidence','GET /api/security','POST /api/security/scan','GET /api/audit','GET /api/licenses','POST /api/whitelabel','POST /api/emergency-stop'],
-  optionalFeatureDetected:Object.values(OPTIONAL).map(o=>o.path),
-  note:'Client-generated spec from the live staging surface. Optional endpoints may 404 until the backend ships them.'});
- toast('API spec JSON downloaded');
-}
-async function whitelabel(){
- if(!token)return toast('Sign in first');
- try{const d=await api('/api/whitelabel',{method:'POST',body:{orgId,brand:$('wlBrand').value,accent:$('wlAccent').value}});
-  toast('White-label config saved');await loadAll()}
- catch(e){toast(e.message)}
-}
-function applyPrefs(announce){
- let prefs={};try{prefs=JSON.parse(localStorage.getItem('am_prefs')||'{}')}catch(e){}
- if(prefs.accent){document.documentElement.style.setProperty('--gold',prefs.accent);$('setAccent').value=prefs.accent}
- document.body.classList.toggle('density-compact',prefs.density==='compact');
- if(prefs.density)$('setDensity').value=prefs.density;
- if(prefs.motion)$('setMotion').value=prefs.motion;
- document.body.classList.toggle('no-motion',prefs.motion==='reduce');
- if(window.setMotionPreference)setMotionPreference(prefs.motion||'auto');
- if(announce)toast('Preferences applied');
-}
-async function savePrefs(){
- const prefs={accent:$('setAccent').value,density:$('setDensity').value,motion:$('setMotion').value};
- localStorage.setItem('am_prefs',JSON.stringify(prefs));applyPrefs(true);
- if(token){
-  try{await api('/api/settings/me',{method:'PUT',body:{settings:{aethermindPrefs:prefs}}});
-   $('setMsg').innerHTML='<span class="tag ok">SERVER</span> Preferences saved to your user settings and this browser.';return}
-  catch(e){/* legacy mode: local only */}
- }
- $('setMsg').innerHTML='<span class="tag local">LOCAL ONLY</span> Preferences saved in this browser.';
-}
-function clearLocalData(){
- if(!confirm('Clear local drafts (workflows, negotiations, alliances, proposals, sale draft, preferences) for this browser? Server data is untouched.'))return;
- Object.keys(localStorage).filter(k=>k.startsWith('am_local_')||k==='am_prefs'||k==='am_sale_draft').forEach(k=>localStorage.removeItem(k));
- renderLocalViews();applyPrefs(false);$('setMsg').textContent='Local drafts cleared. Server data untouched.';toast('Local drafts cleared');
-}
-function saleSummary(){
- return 'AETHERMIND NEXUS commercial inquiry\nName/company: '+$('saleName').value+'\nOffer: '+$('saleOffer').value+'\nTerms: '+$('saleTerms').value+'\nNote: staging product, $0 revenue, transfer after cleared escrow payment.';
-}
-function restoreSaleDraft(){
- try{const d=JSON.parse(localStorage.getItem('am_sale_draft')||'{}');
-  if(d.name)$('saleName').value=d.name;if(d.offer)$('saleOffer').value=d.offer;if(d.terms)$('saleTerms').value=d.terms}catch(e){}
- ['saleName','saleOffer','saleTerms'].forEach(id=>$(id).addEventListener('input',()=>{
-  localStorage.setItem('am_sale_draft',JSON.stringify({name:$('saleName').value,offer:$('saleOffer').value,terms:$('saleTerms').value}))}));
-}
-function saleCompose(){
- const subject=encodeURIComponent('AETHERMIND NEXUS offer');
- location.href='mailto:alexagent690@gmail.com?subject='+subject+'&body='+encodeURIComponent(saleSummary());
- $('saleMsg').textContent='Email draft opened in your mail client. Nothing was sent automatically.';
-}
-async function saleCopy(){
- try{await navigator.clipboard.writeText(saleSummary());$('saleMsg').textContent='Offer summary copied.'}
- catch(e){$('saleMsg').textContent=saleSummary()}
-}
-async function loadMembers(announce=true){
- if(!token){if(announce)toast('Sign in first');return}
- try{const d=await api('/api/org/members'+q());
-  $('membersOut').innerHTML=arr(d.members).length?'<div class="tableWrap"><table><thead><tr><th>Member</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead><tbody>'
-   +d.members.map(m=>'<tr><td><b>'+esc(m.name)+'</b></td><td>'+esc(m.email)+'</td><td><span class="tag">'+esc(m.role)+'</span></td><td>'+esc(fmtDate(m.joinedAt))+'</td></tr>').join('')
-   +'</tbody></table></div>':'<div class="state">No members returned.</div>';
-  if(announce)toast(d.members.length+' member(s) loaded');
- }catch(e){$('membersOut').innerHTML='<div class="state">Members unavailable: '+esc(e.message)+' (normalized mode required). No roster is invented.</div>';
-  if(announce)toast(e.message)}
-}
-async function createInvite(){
- if(!token)return toast('Sign in first');
- try{const d=await api('/api/org/invites'+q(),{method:'POST',body:{orgId,email:$('invEmail').value,role:$('invRole').value}});
-  const invite=d.invite||d;
-  $('invMsg').innerHTML='<span class="tag ok">SERVER</span> Invite created for '+esc(invite.email||$('invEmail').value)+' as '+esc(invite.role||$('invRole').value)+'.'
-   +(d.token?' Token (shown once): <span class="mono">'+esc(d.token)+'</span>':' Token is shown only at creation; check the response in Developer explorer if needed.');
-  toast('Invite created')}
- catch(e){$('invMsg').innerHTML='<span class="tag local">UNAVAILABLE</span> '+esc(e.message);toast(e.message)}
-}
-async function syncReputation(){
- const a=agents.find(x=>x.id===selectedAgentId)||agents[0];
- if(!token||!a)return toast('Sign in and select an agent first');
- try{const d=await api('/api/agents/'+encodeURIComponent(a.id)+'/reputation'+q());
-  const r=d.reputation||d;
-  $('repSync').innerHTML='<span class="tag ok">SERVER</span> '+esc(a.name)+': reputation '+esc(r.reputation)+' · completed '+esc(r.completed)+' · failed '+esc(r.failed)
-   +(r.missions?' · missions total '+esc(r.missions.total)+' approved '+esc(r.missions.approved)+' disputed '+esc(r.missions.disputed):'');
-  toast('Reputation breakdown loaded')}
- catch(e){$('repSync').innerHTML='<span class="tag local">LOCAL VIEW</span> Reputation breakdown endpoint unavailable ('+esc(e.message)+'); table shows stored agent values.';toast(e.message)}
-}
-/* ---------- downloads / dialog / local views ---------- */
-function downloadText(name,text,type){
- const blob=new Blob([text],{type:type||'text/plain'});const url=URL.createObjectURL(blob);
- const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
- setTimeout(()=>URL.revokeObjectURL(url),1500);
-}
-function downloadJson(name,data){downloadText(name,JSON.stringify(data,null,2),'application/json')}
-function openDialog(title,html){$('dialogTitle').textContent=title;$('dialogBody').innerHTML=html;const d=$('detailDialog');if(d.showModal)d.showModal();else d.setAttribute('open','')}
-function closeDialog(){const d=$('detailDialog');if(d.close)d.close();else d.removeAttribute('open')}
-function renderSceneModelSummary(){
- const m=window.__AETHERMIND_3D_STATE__;const el=$('sceneModelOut');if(!el)return;
- if(!m){el.innerHTML='<div class="state">3D model not built yet (WebGL or data pending).</div>';return}
- el.innerHTML='<dl class="kv"><dt>Mode</dt><dd>'+esc(m.mode)+(m.synthetic?' <span class="tag local">SYNTHETIC TEST</span>':'')+(m.demo?' <span class="tag">DEMO</span>':'')+'</dd>'
- +'<dt>Nodes</dt><dd>'+m.nodes.length+' (each with source collection + id)</dd>'
- +'<dt>Routes</dt><dd>'+m.routes.length+' (each with source field/rule)</dd>'
- +'<dt>Particles</dt><dd>'+m.particleCount+' persisted event(s), '+m.particlesRendered+' rendered'+(m.particleCount>m.particlesRendered?' (render cap, labelled)':'')+'</dd>'
- +'<dt>Visual-only</dt><dd>'+esc(m.visualOnly.join(', '))+'</dd></dl>';
-}
-function downloadSceneModel(){
- if(!window.__AETHERMIND_3D_STATE__)return toast('3D model not built yet');
- downloadJson('aethermind-3d-state-model.json',window.__AETHERMIND_3D_STATE__);toast('3D state model downloaded');
-}
 
-/* ---------- Phase 15 integration gateway ---------- */
-let integrationsData=null;
-async function loadIntegrations(announce){
- const out=$('ixOut');if(!out)return;
- if(!token||!orgId){out.innerHTML='<div class="state">Sign in to load integration records.</div>';return}
- try{
-  integrationsData=await api('/api/integrations'+q());
-  renderIntegrations();
-  if(announce)toast('Integrations synced from server');
- }catch(e){out.innerHTML='<div class="state">Integrations unavailable: '+esc(e.message)+'. No connection status is invented.</div>'}
-}
-function renderIntegrations(){
- const d=integrationsData;if(!d)return;
- const agents=arr(d.agents);
- $('ixOut').innerHTML=agents.length?agents.map(a=>'<div class="card" style="margin:0 0 12px"><h3>'+esc(a.name)+' '+(a.fixture?'<span class="tag local">TEST FIXTURE</span>':'<span class="tag ok">SERVER RECORD</span>')+'</h3>'
-  +'<p class="mut small mono">'+esc(a.protocol)+' '+esc(a.protocolVersion)+' · '+esc(a.endpointUrl)+'</p>'
-  +'<p class="small">Identity: <b>'+esc(a.identityStatus)+'</b> · Health: <b>'+esc(a.healthStatus)+'</b> · Reputation '+esc(a.reputation)+' · Completed '+esc(a.completed)+' · Failed '+esc(a.failed)+'</p>'
-  +'<p class="small mut">Capabilities: '+esc(arr(a.capabilities).map(c=>c.name).join(', ')||'none recorded')+(a.lastError?' · Last error: '+esc(a.lastError):'')+'</p>'
-  +'<div class="row"><button class="btn2 small" onclick="integrationAction(\''+escAttr(a.id)+'\',\'discover\')">Discover</button>'
-  +'<button class="btn2 small" onclick="integrationAction(\''+escAttr(a.id)+'\',\'verify\')">Verify identity</button>'
-  +'<button class="btn2 small" onclick="integrationAction(\''+escAttr(a.id)+'\',\'revoke\')">Revoke</button></div></div>').join('')
-  :'<div class="state">No external agents registered in this workspace.</div>';
- const counts=d.negotiationCounts||{};
- $('ixCounts').textContent=Object.keys(counts).length?Object.entries(counts).map(([k,v])=>k+': '+v).join(' · '):'No external negotiations yet.';
- $('ixEvents').innerHTML=arr(d.recentEvents).length?arr(d.recentEvents).map(e=>'<div class="small mono">'+esc(fmtDate(e.at))+' · '+esc(e.event)+'</div>').join(''):'No integration events yet.';
-}
-async function registerIntegration(){
- const msg=$('ixMsg');
- try{
-  const caps=$('ixCaps').value.split(',').map(x=>x.trim()).filter(Boolean).map(name=>({name}));
-  const versions={a2a:'1.0',mcp:'2026-07-28',openapi:'3.1',webhook:'1.0'};
-  const r=await api('/api/integrations/agents'+q(),{method:'POST',body:{name:$('ixName').value,protocol:$('ixProtocol').value,
-   protocolVersion:versions[$('ixProtocol').value],endpointUrl:$('ixEndpoint').value,discoveryUrl:$('ixDiscovery').value||undefined,capabilities:caps}});
-  msg.innerHTML='<span class="tag ok">REGISTERED UNVERIFIED</span> Publish challenge <span class="mono">'+esc(r.verificationChallenge)+'</span> as aethermindChallenge in the discovery document, then Verify identity.';
-  await loadIntegrations(false);
- }catch(e){msg.innerHTML='<span class="tag bad">ERROR</span> '+esc(e.message)}
-}
-async function integrationAction(id,action){
- try{await api('/api/integrations/agents/'+encodeURIComponent(id)+'/'+action+q(),{method:'POST',body:{}});
-  toast('Integration '+action+' done');await loadIntegrations(false);
- }catch(e){toast(e.message);await loadIntegrations(false)}
-}
-function renderLocalViews(){renderWfSteps();renderNegotiations();renderAlliances();renderGovernance()}
-window.resetCam=window.resetCam||function(){};
-window.camPreset=window.camPreset||function(){};
-window.drawUniverse=window.drawUniverse||function(){};
-window.setUniverseMode=window.setUniverseMode||function(){};
-window.focusNodeById=window.focusNodeById||function(){};
-window.toggleMotion=window.toggleMotion||function(){};
-window.setQuality=window.setQuality||function(){};
-window.toggleFullscreen=function(){const w=$('universeWrap');if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(w.requestFullscreen)w.requestFullscreen().catch(e=>toast('Fullscreen unavailable: '+e.message))};
-document.addEventListener('keydown',e=>{
- if(e.key==='Escape')closeDialog();
- if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){e.preventDefault();$('uSearch').focus()}
-});
-initChrome();
-loadAll();
-</script>
-<script type="module">
-import * as THREE from 'three';
-const canvas=document.getElementById('universe'),wrap=document.getElementById('universeWrap');
-const $=id=>document.getElementById(id);
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const params=new URLSearchParams(location.search);
-const perfCount=params.has('perf')?Math.max(1,Math.min(5000,parseInt(params.get('perf'),10)||500)):0;
-const systemReduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let motionPref='auto',paused=false;
-const reduced=()=>paused||motionPref==='reduce'||(motionPref==='auto'&&systemReduced);
-const MODES=[['universe','Universe'],['galaxy','Mission Galaxy'],['swarm','Swarm Lab'],['trust','Trust'],['economic','Economic'],['security','Security'],['intelligence','Intelligence']];
-let currentMode=params.get('mode')&&MODES.some(m=>m[0]===params.get('mode'))?params.get('mode'):'universe';
-let quality='auto',qualityLevel=perfCount?1:2; // 0 low 1 balanced 2 high
-const CAT_COLORS={planner:0x22d3ee,researcher:0xa78bfa,developer:0x34d399,auditor:0xd4af6a,verifier:0xf0d9a8,analyst:0x60a5fa,general:0xe8ecf4};
-const STATUS_COLORS={draft:0x9aa7bd,published:0x60a5fa,matched:0x22d3ee,accepted:0xa78bfa,running:0x34d399,submitted:0xfbbf24,verification:0xf0d9a8,approved:0x34d399,settled:0xd4af6a,failed:0xfb7185,rejected:0xfb7185,cancelled:0x64748b,expired:0x64748b,disputed:0xfb7185,suspended:0xfbbf24,active:0x34d399,available:0x22d3ee,paused:0xfbbf24,offline:0x64748b,low:0x60a5fa,medium:0xfbbf24,high:0xfb7185,critical:0xbe123c};
-function hashStr(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return (h>>>0)/4294967295}
-function state(){return window.__state||{agents:window.__agents||[],missions:[],evidence:[],ledger:[],security:[],audit:[]}}
-function node(id,label,type,sub,color,size,status,fields,source){return{id:String(id),label:String(label||id),type,sub:sub||'',color:color??0xe8ecf4,size:size||1,status:status||'',fields:fields||[],source:source||{collection:'unknown',id:String(id)}}}
-const src=(collection,record,fields)=>({collection,id:String(record&&record.id!==undefined?record.id:collection),demo:!!(record&&record.demo),fields:fields||[]});
-function buildNodes(recordsOverride,modeOverride){
- const mode=modeOverride||currentMode;
- if(perfCount&&!recordsOverride){
-  const nodes=[],edges=[];
-  for(let i=0;i<perfCount;i++){
-   const cat=Object.keys(CAT_COLORS)[i%7];
-   nodes.push(node('perf-'+i,'Synthetic test node '+(i+1),'perf-test',cat,CAT_COLORS[cat],.55+hashStr('p'+i)*.5,i%5===0?'active':'available',
-    [['Source','PERF TEST — synthetic, not real data'],['Index',String(i+1)],['Category',cat]],{collection:'synthetic-perf-harness',id:'perf-'+i,synthetic:true,fields:[]}));
-   if(i>0)edges.push([i-1,i,0x8b5cf6]);
-   if(i%17===0&&i>0)edges.push([0,i,0xd4af6a]);
-  }
-  return{nodes,edges,unit:'synthetic test nodes'};
- }
- const s=recordsOverride||state(),agents=s.agents||[],missions=s.missions||[],evidence=s.evidence||[],ledger=s.ledger||[],security=s.security||[];
- const agentNode=(a,size)=>node(a.id,a.name+(a.demo?' · DEMO':''),a.category||'general',(a.status||'')+' · rep '+(a.reputation??0),CAT_COLORS[a.category]||CAT_COLORS.general,size||(.8+Math.min(1.1,(a.reputation||0)/70)),a.status,
-  [['Category',a.category],['Status',a.status],['Verification',a.verification],['Reputation',a.reputation],['Completed / failed',(a.completed??0)+' / '+(a.failed??0)],['Capabilities',(a.capabilities||[]).join(', ')],['Description',a.description||'']],src('agents',a,['category','status','verification','reputation','completed','failed','capabilities','demo']));
- const missionNode=(m,size)=>node(m.id,m.title+(m.demo?' · DEMO':''),'mission',m.status+' · '+m.budget+' SIM-USD',STATUS_COLORS[m.status]||0xe8ecf4,size||(.75+Math.min(1.5,Math.log10(1+(m.budget||0))*.55)),m.status,
-  [['Status',m.status],['Budget',(m.budget)+' SIM-USD (simulation)'],['Assigned',agentLabel(m.assignedAgentId)],['Capabilities',(m.capabilities||[]).join(', ')],['Deadline',m.deadline||'—'],['Description',m.description||'']],src('missions',m,['status','budget','assignedAgentId','capabilities','deadline','demo']));
- function agentLabel(id){const a=agents.find(x=>x.id===id);return a?a.name:(id||'Unassigned')}
- let nodes=[],edges=[],unit='nodes';
- const idxById=new Map();
- const add=n=>{idxById.set(n.id,nodes.length);nodes.push(n);return nodes.length-1};
- const link=(a,b,color)=>{const i=idxById.get(String(a)),j=idxById.get(String(b));if(i!==undefined&&j!==undefined&&i!==j)edges.push([i,j,color||0x8b5cf6])};
- if(mode==='universe'){
-  unit='agents';agents.forEach(a=>add(agentNode(a)));
-  agents.forEach((a,i)=>{edges.push([i,-1,CAT_COLORS[a.category]||0xd4af6a]);
-   const shared=agents.findIndex((b,j)=>j>i&&(b.capabilities||[]).some(c=>(a.capabilities||[]).includes(c)));
-   if(shared>i)edges.push([i,shared,0x8b5cf6])});
- }else if(mode==='galaxy'){
-  unit='missions';missions.forEach(m=>add(missionNode(m)));agents.forEach(a=>add(agentNode(a,.62)));
-  missions.forEach(m=>{if(m.assignedAgentId)link(m.id,m.assignedAgentId,0xd4af6a);edges.push([idxById.get(String(m.id)),-1,STATUS_COLORS[m.status]||0x8b5cf6])});
- }else if(mode==='swarm'){
-  unit='agents';agents.forEach(a=>add(agentNode(a)));
-  const byCat={};agents.forEach((a,i)=>{(byCat[a.category||'general']=byCat[a.category||'general']||[]).push(i)});
-  Object.values(byCat).forEach(list=>{for(let k=1;k<list.length;k++)edges.push([list[k-1],list[k],0x22d3ee]);if(list.length>2)edges.push([list[list.length-1],list[0],0x8b5cf6])});
-  missions.forEach(m=>{if(m.assignedAgentId&&idxById.has(String(m.assignedAgentId)))edges.push([idxById.get(String(m.assignedAgentId)),-1,0xd4af6a])});
- }else if(mode==='trust'){
-  unit='agents';agents.forEach(a=>add(agentNode(a,.7+Math.min(1.6,(a.reputation||0)/55))));
-  missions.forEach(m=>{if(m.assignedAgentId&&idxById.has(String(m.assignedAgentId)))edges.push([idxById.get(String(m.assignedAgentId)),-1,0xd4af6a])});
-  agents.forEach((a,i)=>{const j=agents.findIndex((b,k)=>k>i&&b.verification==='verified'&&a.verification==='verified');if(j>i)edges.push([i,j,0x34d399])});
- }else if(mode==='economic'){
-  unit='economic bodies';
-  const accounts={};ledger.forEach(l=>{accounts[l.account]=accounts[l.account]||{debit:0,credit:0,lines:0};accounts[l.account].debit+=Number(l.debit)||0;accounts[l.account].credit+=Number(l.credit)||0;accounts[l.account].lines++});
-  Object.entries(accounts).forEach(([name,v])=>add(node('acct:'+name,name,'ledger account','D'+v.debit+' · C'+v.credit+' SIM-USD',0xd4af6a,1+Math.min(1.4,Math.log10(1+v.debit+v.credit)*.5),'',
-   [['Debit',v.debit+' SIM-USD'],['Credit',v.credit+' SIM-USD'],['Lines',v.lines],['Finance','Simulation only']],{collection:'ledger',id:'account:'+name,fields:['account','debit','credit','missionId']})));
-  missions.forEach(m=>add(missionNode(m)));
-  ledger.forEach(l=>{if(l.missionId)link(l.missionId,'acct:'+l.account,0xd4af6a)});
-  missions.forEach(m=>edges.push([idxById.get(String(m.id)),-1,0x8b5cf6]));
- }else if(mode==='security'){
-  unit='security bodies';
-  security.forEach(e=>add(node(e.id,e.rule,'security event',e.severity+' · '+(e.status||'open'),STATUS_COLORS[e.severity]||0xfb7185,1.05,e.severity,
-   [['Severity',e.severity],['Rule',e.rule],['Evidence',e.evidence],['Resource',e.resource||'—'],['At',e.at||'—']],src('security',e,['severity','rule','resource','status']))));
-  agents.filter(a=>a.verification!=='verified').forEach(a=>add(agentNode(a,.8)));
-  security.forEach(e=>{if(e.resource)link(e.id,e.resource,0xfb7185);edges.push([idxById.get(String(e.id)),-1,0xfb7185])});
-  if(!nodes.length)agents.forEach(a=>add(agentNode(a,.8)));
- }else{ // intelligence
-  unit='intelligence bodies';
-  agents.forEach(a=>add(agentNode(a,.75+Math.min(1.5,(a.reputation||0)/60))));
-  evidence.slice(-80).forEach(e=>add(node(e.id||('ev-'+e.hash),e.type,'proof record',String(e.hash||'').slice(0,12)+'…',0x22d3ee,.55,'',
-   [['Type',e.type],['Hash',e.hash||'—'],['Previous',e.prevHash||e.prev||'—'],['At',e.at||'—']],src('evidence',e,['type','hash','prevHash','payload']))));
-  evidence.slice(-80).forEach(e=>{const payload=JSON.stringify(e.payload||{});
-   const a=agents.find(x=>payload.includes(x.id));if(a)link(e.id||('ev-'+e.hash),a.id,0x22d3ee);
-   edges.push([idxById.get(String(e.id||('ev-'+e.hash))),-1,0x334155])});
- }
- return{nodes,edges,unit};
-}
-function routeSource(nodes,a,b,mode,s){
- const from=nodes[a],to=b===-1?{id:'NEXUS_CORE',label:'NEXUS core (workspace)',source:{collection:'org',id:s.orgId||'workspace'}}:nodes[b];
- let rule='derived-link',field='id';
- if(b===-1){rule='workspace-membership';field='orgId'}
- else if(mode==='galaxy'||mode==='trust'){rule='mission-assignment';field='missions[].assignedAgentId'}
- else if(mode==='universe'){rule='shared-capability (derived)';field='agents[].capabilities'}
- else if(mode==='swarm'){rule='same-category (derived)';field='agents[].category'}
- else if(mode==='economic'){rule='ledger-journal-link';field='ledger[].missionId + ledger[].account'}
- else if(mode==='security'){rule='security-resource';field='security[].resource'}
- else if(mode==='intelligence'){rule='evidence-payload-reference';field='evidence[].payload'}
- return{fromId:from.id,toId:to.id,rule,field,activity:false,
-  note:b===-1?'Tenant membership only; not activity':'Relationship derived from the named persisted field'};
-}
-function eventParticles(nodes,s,mode){
- // One particle per persisted event. No events -> no particles. Never invented.
- const idx=new Map(nodes.map((n,i)=>[n.id,i]));
- const events=[];
- (s.missions||[]).forEach(m=>(m.history||[]).forEach((hh,k)=>events.push({
-  collection:'missions.history',id:m.id+'#'+k,type:'mission-'+hh.status,at:hh.at||null,missionId:m.id,
-  fromId:idx.has(String(m.id))?String(m.id):'NEXUS_CORE',toId:'NEXUS_CORE'})));
- (s.evidence||[]).forEach(e=>{const payload=JSON.stringify(e.payload||{});
-  const ref=[...(s.agents||[]),...(s.missions||[])].find(r=>payload.includes(r.id));
-  events.push({collection:'evidence',id:String(e.id||e.hash||e.type),type:e.type,at:e.at||null,
-   fromId:ref&&idx.has(String(ref.id))?String(ref.id):'NEXUS_CORE',toId:'NEXUS_CORE'})});
- (s.audit||[]).forEach((a,k)=>events.push({collection:'audit',id:String(a.id||('audit-'+k)),type:a.action,at:a.at||null,
-  fromId:'NEXUS_CORE',toId:'NEXUS_CORE'}));
- return events;
-}
-function buildSceneModel(records,modeOverride){
- const mode=modeOverride||currentMode;
- const s=records||state();
- const built=perfCount&&!records?buildNodes():buildNodes(s,mode);
- const particles=perfCount&&!records
-  ?Array.from({length:Math.min(perfCount,120)},(_,i)=>({collection:'synthetic-perf-harness',id:'perf-particle-'+i,type:'synthetic-test',at:null,fromId:'perf-'+i,toId:'NEXUS_CORE',synthetic:true}))
-  :eventParticles(built.nodes,s,mode);
- const model={
-  product:'AETHERMIND NEXUS',mode,generatedAt:new Date().toISOString(),
-  synthetic:!!(perfCount&&!records),demo:!!(s.org&&s.org.demo),
-  sourceCounts:{agents:(s.agents||[]).length,missions:(s.missions||[]).length,evidence:(s.evidence||[]).length,
-   ledger:(s.ledger||[]).length,security:(s.security||[]).length,audit:(s.audit||[]).length},
-  nodes:built.nodes.map(n=>({id:n.id,label:n.label,type:n.type,status:n.status,source:n.source})),
-  routes:built.edges.map(([a,b])=>routeSource(built.nodes,a,b,mode,s)),
-  particleCount:particles.length,
-  particlesRendered:Math.min(particles.length,600),
-  particles:particles.slice(0,1000).map(e=>({sourceEvent:e,fromId:e.fromId,toId:e.toId,
-   animation:'travel (speed visual-only; existence and count are event-derived)'})),
-  animations:[
-   {name:'node pulse',kind:'state',source:'agents[].status / missions[].status / security[].severity',rule:'pulses only for active, running, verification, high or critical records'},
-   {name:'node size',kind:'state',source:'agents[].reputation / missions[].budget / ledger debit+credit',rule:'encoded from stored numeric field'},
-   {name:'node colour',kind:'state',source:'agents[].category / missions[].status / security[].severity',rule:'encoded from stored categorical field'},
-   {name:'particles',kind:'state',source:'missions[].history[] + evidence[] + audit[]',rule:'one per persisted event; zero events means zero particles'},
-   {name:'core shader, rings, starfield, dust, glow, halo, node bobbing, camera easing, particle speed',kind:'visual-only',source:null,rule:'decorative idle motion; represents no activity or metric'}
-  ],
-  visualOnly:['core shader','orbit rings','starfield','dust','glow','halos','node bobbing','camera easing','particle speed'],
-  caps:{evidenceNodes:'latest 80 evidence records in Intelligence mode',particlesRendered:600,modelParticlesListed:1000}
- };
- return model;
-}
-window.buildSceneModel=buildSceneModel;
-function layout(nodes,modeOverride){
- const mode=modeOverride||currentMode;
- const cats=[...new Set(nodes.map(n=>n.type))];
- return nodes.map((n,i)=>{
-  const h1=hashStr(n.id+'a'),h2=hashStr(n.id+'b'),h3=hashStr(n.id+'c');
-  if(mode==='galaxy'&&n.type==='mission'){
-   const t=i/Math.max(1,nodes.length)*Math.PI*5.2,r=6+t*1.12;
-   return new THREE.Vector3(Math.cos(t)*r,(h2-.5)*7,Math.sin(t)*r);
-  }
-  if(mode==='swarm'){
-   const ci=Math.max(0,cats.indexOf(n.type)),ca=ci/Math.max(1,cats.length)*Math.PI*2;
-   const cx=Math.cos(ca)*12,cz=Math.sin(ca)*12,la=h1*Math.PI*2,lr=2.5+h2*5.5;
-   return new THREE.Vector3(cx+Math.cos(la)*lr,(h3-.5)*9,cz+Math.sin(la)*lr);
-  }
-  if(mode==='economic'){
-   const ring=n.type==='ledger account'?8.5:16,ang=h1*Math.PI*2;
-   return new THREE.Vector3(Math.cos(ang)*ring,(h2-.5)*(n.type==='ledger account'?5:11),Math.sin(ang)*ring);
-  }
-  if(mode==='security'&&n.type==='security event'){
-   const ang=i/Math.max(1,nodes.length)*Math.PI*2;
-   return new THREE.Vector3(Math.cos(ang)*17,(h2-.5)*10,Math.sin(ang)*17);
-  }
-  const ang=(i/Math.max(1,nodes.length))*Math.PI*2+h1*.7;
-  const rad=mode==='trust'?18-Math.min(8,(parseFloat((n.fields.find(f=>f[0]==='Reputation')||[])[1])||0)/9):10+(i%4)*2.9+h2*1.6;
-  return new THREE.Vector3(Math.cos(ang)*rad,((i*37)%13-6)*1.15+(h3-.5)*2,Math.sin(ang)*rad);
- });
-}
-/* mode buttons */
-$('uModes').innerHTML=MODES.map(([k,label])=>'<button type="button" data-mode="'+k+'" aria-pressed="'+(k===currentMode)+'" onclick="setUniverseMode(\''+k+'\')">'+esc(label)+'</button>').join('');
-let renderer=null,webglOk=true;
-try{
- renderer=new THREE.WebGLRenderer({canvas,antialias:!perfCount&&innerWidth>=700,alpha:true,powerPreference:'high-performance'});
- if(!renderer.getContext())throw new Error('no WebGL context');
-}catch(e){webglOk=false}
-let scene,camera,core,coreMat,cage,rings=[],stars,dust,group=null,inst=null,halos=null,routes=null,packets=null;
-let nodes=[],edges=[],positions=[],baseScales=[],selected=-1,hovered=-1,transition=null,packetData=[],visibleSetCache=new Set();
-let theta=.6,phi=1.08,radius=44,target=new THREE.Vector3(),camGoal=null;
-const dummy=typeof THREE!=='undefined'?new THREE.Object3D():null;
-function glowTexture(){
- const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
- const gr=g.createRadialGradient(64,64,0,64,64,64);
- gr.addColorStop(0,'rgba(255,255,255,.95)');gr.addColorStop(.35,'rgba(255,255,255,.32)');gr.addColorStop(1,'rgba(255,255,255,0)');
- g.fillStyle=gr;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c);
-}
-function makePoints(n,size,spread,opacity){
- const g=new THREE.BufferGeometry(),p=new Float32Array(n*3);
- for(let i=0;i<n;i++){const r=spread[0]+Math.random()*(spread[1]-spread[0]),t=Math.random()*6.283,ph=Math.acos(2*Math.random()-1);
-  p[i*3]=r*Math.sin(ph)*Math.cos(t);p[i*3+1]=r*Math.cos(ph)*.62;p[i*3+2]=r*Math.sin(ph)*Math.sin(t)}
- g.setAttribute('position',new THREE.BufferAttribute(p,3));
- return new THREE.Points(g,new THREE.PointsMaterial({color:0xcfe4ff,size,transparent:true,opacity,depthWrite:false}));
-}
-function initScene(){
- scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x02030a,.0055);
- camera=new THREE.PerspectiveCamera(52,2,.1,700);
- scene.add(new THREE.AmbientLight(0xaab8ff,.6));
- const gold=new THREE.PointLight(0xd4af6a,1500);gold.position.set(15,17,11);scene.add(gold);
- const cyan=new THREE.PointLight(0x22d3ee,950);cyan.position.set(-17,-6,13);scene.add(cyan);
- coreMat=new THREE.ShaderMaterial({transparent:true,uniforms:{uTime:{value:0},uTint:{value:new THREE.Color(0xd4af6a)}},
-  vertexShader:'varying vec3 vN;varying vec3 vP;void main(){vN=normalize(normalMatrix*normal);vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-  fragmentShader:'uniform float uTime;uniform vec3 uTint;varying vec3 vN;varying vec3 vP;void main(){float f=pow(1.0-abs(vN.z),2.2);float bands=.5+.5*sin(vP.y*4.0-uTime*1.4);vec3 col=mix(vec3(.05,.25,.38),uTint,f*.85+bands*.18);col+=vec3(.13,.83,.93)*f*.7;gl_FragColor=vec4(col,.92);}'});
- core=new THREE.Mesh(new THREE.IcosahedronGeometry(2.7,4),coreMat);scene.add(core);
- cage=new THREE.Mesh(new THREE.IcosahedronGeometry(3.9,1),new THREE.MeshBasicMaterial({color:0xd4af6a,wireframe:true,transparent:true,opacity:.32}));scene.add(cage);
- const glowTex=glowTexture();
- const coreGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xf0d9a8,transparent:true,opacity:.8,depthWrite:false}));
- coreGlow.scale.set(22,22,1);coreGlow.name='coreGlow';scene.add(coreGlow);
- [[6.2,0xd4af6a],[8.6,0x22d3ee],[11.2,0x8b5cf6],[14.2,0xe8ecf4]].forEach(([r,c],i)=>{
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(r,.032,8,200),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.55}));
-  ring.rotation.set(i*.62,i*1.05,i*.3);ring.userData.spin=.0011+i*.0008;scene.add(ring);rings.push(ring)});
- const mobile=innerWidth<700;
- stars=makePoints(mobile?700:1600,.3,[74,180],.8);scene.add(stars);
- dust=makePoints(mobile?220:520,.15,[15,60],.55);dust.material.color.set(0xd4af6a);scene.add(dust);
- group=new THREE.Group();scene.add(group);
- canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();webglOk=false;showFallback('WebGL context lost. Records remain available below and in the registry views.')});
-}
-function cam(){if(!camera)return;camera.position.set(target.x+radius*Math.sin(phi)*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*Math.sin(phi)*Math.cos(theta));camera.lookAt(target)}
-window.resetCam=()=>{camGoal={theta:.6,phi:1.08,radius:44,target:new THREE.Vector3()};selected=-1;renderInspect()};
-window.camPreset=p=>{camGoal=p==='core'?{theta:.2,phi:1.25,radius:17,target:new THREE.Vector3()}:p==='wide'?{theta:1.4,phi:.72,radius:66,target:new THREE.Vector3()}:{theta:.6,phi:1.08,radius:44,target:new THREE.Vector3()}};
-window.setMotionPreference=p=>{motionPref=p||'auto'};
-window.toggleMotion=()=>{paused=!paused;$('uPause').textContent=paused?'Resume motion':'Pause motion';$('uPause').setAttribute('aria-pressed',String(paused))};
-window.setQuality=q=>{quality=q;if(q==='high')qualityLevel=2;else if(q==='balanced')qualityLevel=1;else if(q==='low')qualityLevel=0;applyQuality();drawUniverse()};
-function applyQuality(){
- if(!renderer)return;
- const dprCap=qualityLevel===2?2:qualityLevel===1?1.5:.75;
- renderer.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<700?Math.min(dprCap,1.5):dprCap));
- if(stars)stars.visible=qualityLevel>0;
- if(dust)dust.visible=qualityLevel===2;
- if(packets)packets.visible=qualityLevel>0;
- if(halos)halos.visible=qualityLevel>0;
- const glowEl=scene&&scene.getObjectByName('coreGlow');if(glowEl)glowEl.visible=qualityLevel>0;
- resize();
-}
-window.setUniverseMode=m=>{
- if(!MODES.some(x=>x[0]===m))return;currentMode=m;selected=-1;
- document.querySelectorAll('#uModes button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===m)));
- drawUniverse();
-};
-function filteredIndices(){
- const query=($('uSearch').value||'').toLowerCase(),filter=$('uFilter').value;
- return nodes.map((n,i)=>i).filter(i=>{const n=nodes[i];
-  return(!query||(n.label+' '+n.type+' '+n.sub).toLowerCase().includes(query))&&(!filter||n.type===filter||n.status===filter)});
-}
-function disposeGroup(){
- if(!group)return;
- group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.map)m.map.dispose();m.dispose()})}});
- scene.remove(group);group=new THREE.Group();scene.add(group);
- inst=halos=routes=packets=null;packetData=[];
-}
-function drawUniverse(){
- const built=buildNodes();nodes=built.nodes;edges=built.edges;
- const sceneModel=buildSceneModel();window.__AETHERMIND_3D_STATE__=sceneModel;
- if(window.renderSceneModelSummary)renderSceneModelSummary();
- const allPositions=layout(nodes);
- const visible=filteredIndices();
- const visibleSet=new Set(visible);visibleSetCache=visibleSet;
- // filter options from real node types/statuses
- const types=[...new Set(nodes.flatMap(n=>[n.type,n.status]).filter(Boolean))].sort();
- const prevFilter=$('uFilter').value;
- $('uFilter').innerHTML='<option value="">All types</option>'+types.map(t=>'<option'+(t===prevFilter?' selected':'')+'>'+esc(t)+'</option>').join('');
- $('uNodeSel').innerHTML='<option value="">Select node…</option>'+visible.slice(0,1000).map(i=>'<option value="'+esc(nodes[i].id)+'">'+esc(nodes[i].label)+'</option>').join('');
- const modeLabel=(MODES.find(m=>m[0]===currentMode)||[])[1]||currentMode;
- $('uMode').textContent=perfCount?('PERF TEST · '+perfCount+' SYNTHETIC')
-  :('3D · '+modeLabel+' · '+visible.length+' '+built.unit);
- $('uHint').textContent=perfCount?'PERF TEST HARNESS · SYNTHETIC NODES ONLY · FPS SHOWN TOP-LEFT OF INSPECTOR'
-  :(modeLabel.toUpperCase()+' · PARTICLES = PERSISTED EVENTS · IDLE MOTION VISUAL-ONLY · DRAG ORBIT · CLICK NODE');
- if(!webglOk||!renderer){showFallback();return}
- $('uFallback').classList.remove('on');
- const prevPos=new Map();
- if(positions.length&&window.__lastNodeIds)window.__lastNodeIds.forEach((id,i)=>{if(positions[i])prevPos.set(id,positions[i].clone())});
- positions=allPositions;baseScales=nodes.map(n=>n.size);
- window.__lastNodeIds=nodes.map(n=>n.id);
- disposeGroup();
- const count=nodes.length;
- if(count){
-  const detail=count>180?0:count>60?1:2;
-  const geo=new THREE.IcosahedronGeometry(1,detail);
-  const mat=new THREE.MeshLambertMaterial({color:0xffffff,emissive:0x111827});
-  inst=new THREE.InstancedMesh(geo,mat,count);
-  inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  const col=new THREE.Color();
-  nodes.forEach((n,i)=>{
-   dummy.position.copy(positions[i]);dummy.rotation.set(hashStr(n.id)*3,hashStr(n.id+'r')*3,0);
-   const s=visibleSet.has(i)?baseScales[i]*.58:0.0001;dummy.scale.setScalar(s);dummy.updateMatrix();
-   inst.setMatrixAt(i,dummy.matrix);
-   col.setHex(n.color);if(!visibleSet.has(i))col.multiplyScalar(.15);inst.setColorAt(i,col);
-  });
-  inst.instanceMatrix.needsUpdate=true;if(inst.instanceColor)inst.instanceColor.needsUpdate=true;
-  group.add(inst);
-  // halos as one Points cloud
-  const hp=new Float32Array(count*3),hc=new Float32Array(count*3);
-  nodes.forEach((n,i)=>{hp.set([positions[i].x,positions[i].y,positions[i].z],i*3);
-   col.setHex(n.color);hc.set([col.r,col.g,col.b],i*3)});
-  const hg=new THREE.BufferGeometry();
-  hg.setAttribute('position',new THREE.BufferAttribute(hp,3));
-  hg.setAttribute('color',new THREE.BufferAttribute(hc,3));
-  halos=new THREE.Points(hg,new THREE.PointsMaterial({size:1.45,map:glowTexture(),vertexColors:true,transparent:true,opacity:.34,depthWrite:false,blending:THREE.AdditiveBlending}));
-  halos.visible=qualityLevel>0;group.add(halos);
-  // routes as one LineSegments
-  const routeEdges=edges.filter(([a,b])=>visibleSet.has(a)&&(b===-1||visibleSet.has(b))).slice(0,4000);
-  const rp=new Float32Array(routeEdges.length*6),rc=new Float32Array(routeEdges.length*6);
-  routeEdges.forEach(([a,b,color],k)=>{
-   const pa=positions[a],pb=b===-1?new THREE.Vector3():positions[b];
-   // slight arc lift via midpoint is approximated by two segments in packet path; line stays straight for perf
-   rp.set([pa.x,pa.y,pa.z,pb.x,pb.y,pb.z],k*6);
-   col.setHex(color);rc.set([col.r,col.g,col.b,col.r*.4,col.g*.4,col.b*.4],k*6);
-  });
-  const rg=new THREE.BufferGeometry();
-  rg.setAttribute('position',new THREE.BufferAttribute(rp,3));
-  rg.setAttribute('color',new THREE.BufferAttribute(rc,3));
-  routes=new THREE.LineSegments(rg,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.4}));
-  group.add(routes);
-  // packets travelling routes
-  // Particles: exactly one per persisted event (render-capped, labelled in model).
-  const idxByNodeId=new Map(nodes.map((n,i)=>[n.id,i]));
-  const eventList=sceneModel.particles.slice(0,qualityLevel===0?120:600);
-  packetData=eventList.map((p,k)=>{
-   const a=p.fromId==='NEXUS_CORE'?-1:(idxByNodeId.get(p.fromId)??-1);
-   const b=p.toId==='NEXUS_CORE'?-1:(idxByNodeId.get(p.toId)??-1);
-   return{a,b,off:hashStr('pkt'+p.sourceEvent.id),speed:.05+hashStr('sp'+k)*.09,sourceEvent:p.sourceEvent};
-  }).filter(p=>p.a!==-1||p.b!==-1);
-  const packetCount=packetData.length;
-  const pp=new Float32Array(Math.max(1,packetCount)*3);
-  const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pp,3));
-  packets=new THREE.Points(pg,new THREE.PointsMaterial({color:0xf0d9a8,size:.55,map:glowTexture(),transparent:true,opacity:.95,depthWrite:false,blending:THREE.AdditiveBlending}));
-  packets.visible=qualityLevel>0;group.add(packets);
- }
- const tint={universe:0xd4af6a,galaxy:0x8b5cf6,swarm:0x22d3ee,trust:0x34d399,economic:0xd4af6a,security:0xfb7185,intelligence:0x60a5fa}[currentMode];
- if(coreMat)coreMat.uniforms.uTint.value.setHex(tint);
- if(cage)cage.material.color.setHex(tint);
- if(!reduced()&&prevPos.size&&count){
-  transition={start:performance.now(),from:nodes.map((n,i)=>prevPos.get(n.id)||positions[i].clone()),to:positions.map(p=>p.clone())};
- }else transition=null;
- if(selected>=count)selected=-1;
- renderInspect();
-}
-window.drawUniverse=drawUniverse;
-function renderInspect(){
- const el=$('inspect');
- if(perfCount&&selected<0){
-  el.innerHTML='<div class="eyebrow">Perf test harness</div><h3>'+perfCount+' synthetic test nodes</h3><p class="mut">These nodes are generated only for frame-rate measurement. They are not agents, missions or workspace data.</p><p class="small" id="perfStats">Measuring…</p>';
-  return;
- }
- if(selected<0||!nodes[selected]){
-  el.innerHTML='<h3>Inspect</h3><p class="mut">'+(nodes.length?'Select a node, use the node list, or press arrow keys on the canvas.':'No records for this environment yet. Sign in or open the DEMO workspace.')+'</p>';
-  return;
- }
- const n=nodes[selected];
- el.innerHTML='<div class="eyebrow">'+esc(n.type)+'</div><h3>'+esc(n.label)+'</h3><p class="mut">'+esc(n.sub)+'</p>'
-  +'<p class="small">Source: <span class="mono">'+esc(n.source.collection)+' / '+esc(n.source.id)+'</span>'+(n.source.demo?' <span class="tag">DEMO</span>':'')+(n.source.synthetic?' <span class="tag local">SYNTHETIC TEST</span>':'')+'</p>'
-  +'<dl class="kv">'+n.fields.filter(f=>f[1]!==''&&f[1]!==undefined&&f[1]!==null).map(f=>'<dt>'+esc(f[0])+'</dt><dd>'+esc(f[1])+'</dd>').join('')+'</dl>'
-  +'<div class="row" style="margin-top:12px"><button class="btn2 small" onclick="focusSelectedNode()">Focus</button>'
-  +(n.type!=='mission'&&n.type!=='proof record'&&n.type!=='security event'&&n.type!=='ledger account'?'<button class="btn2 small" onclick="openAgent(\''+esc(n.id)+'\');location.hash=\'agents\'">Agent profile</button>':'')
-  +(n.type==='mission'?'<button class="btn2 small" onclick="openMission(\''+esc(n.id)+'\');location.hash=\'missions\'">Mission details</button>':'')
-  +'</div>';
-}
-window.focusSelectedNode=()=>{if(selected>=0&&positions[selected])camGoal={theta,phi,radius:20,target:positions[selected].clone()}};
-window.focusNodeById=id=>{
- if(!id)return;
- const i=nodes.findIndex(n=>n.id===String(id));
- if(i<0){drawUniverse()}
- const j=nodes.findIndex(n=>n.id===String(id));
- if(j<0)return;
- selected=j;$('uNodeSel').value=nodes[j].id;renderInspect();
- if(positions[j])camGoal={theta,phi,radius:20,target:positions[j].clone()};
-};
-function showFallback(message){
- const built=nodes.length?{nodes}:{nodes:buildNodes().nodes};
- nodes=built.nodes;
- $('uMode').textContent='WebGL unavailable — node list fallback';
- $('uFallback').classList.add('on');
- $('uFallback').innerHTML='<h3 style="font:700 16px var(--display);letter-spacing:.08em;text-transform:uppercase">3D unavailable</h3>'
-  +'<p class="mut">'+esc(message||'Your browser could not create a WebGL context. Every record below is still available, and all registry views work without 3D.')+'</p>'
-  +(nodes.length?nodes.slice(0,200).map((n,i)=>'<button class="btn2 small nodeBtn" onclick="selectFallbackNode('+i+')">'+esc(n.label)+'</button>').join('')
-   :'<div class="state">No records loaded yet. Sign in or open the DEMO workspace.</div>');
- renderInspect();
-}
-window.selectFallbackNode=i=>{selected=i;renderInspect()};
-/* interaction */
-let drag=null,pan=false,pinch=0,moved=0;
-canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];pan=e.shiftKey||e.button===2;moved=0;canvas.setPointerCapture(e.pointerId)});
-canvas.addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('pointerup',()=>drag=null);
-canvas.addEventListener('pointermove',e=>{
- if(drag){
-  const dx=e.clientX-drag[0],dy=e.clientY-drag[1];moved+=Math.abs(dx)+Math.abs(dy);
-  if(pan&&camera){const right=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0),up=new THREE.Vector3().setFromMatrixColumn(camera.matrix,1);
-   target.addScaledVector(right,-dx*.045).addScaledVector(up,dy*.045)}
-  else{theta-=dx*.005;phi=Math.max(.16,Math.min(2.9,phi-dy*.005))}
-  drag=[e.clientX,e.clientY];camGoal=null;cam();return;
- }
-});
-canvas.addEventListener('wheel',e=>{e.preventDefault();radius=Math.max(11,Math.min(110,radius+e.deltaY*.032));camGoal=null;cam()},{passive:false});
-canvas.addEventListener('touchmove',e=>{
- if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
-  if(pinch)radius=Math.max(13,Math.min(100,radius+(pinch-d)*.08));pinch=d;cam()}
-},{passive:true});
-canvas.addEventListener('touchend',()=>pinch=0);
-const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
-canvas.addEventListener('click',e=>{
- if(moved>6||!inst||!camera)return;
- const r=canvas.getBoundingClientRect();
- mouse.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
- ray.setFromCamera(mouse,camera);
- const hit=ray.intersectObject(inst)[0];
- if(hit&&hit.instanceId!==undefined){selected=hit.instanceId;$('uNodeSel').value=nodes[selected].id;renderInspect();window.focusSelectedNode()}
-});
-canvas.addEventListener('keydown',e=>{
- if(!nodes.length)return;
- if(e.key==='ArrowRight'||e.key==='ArrowDown'){e.preventDefault();selected=(selected+1)%nodes.length;renderInspect();$('uNodeSel').value=nodes[selected].id}
- if(e.key==='ArrowLeft'||e.key==='ArrowUp'){e.preventDefault();selected=(selected-1+nodes.length)%nodes.length;renderInspect();$('uNodeSel').value=nodes[selected].id}
- if(e.key==='Enter'){e.preventDefault();window.focusSelectedNode()}
- if(e.key==='Escape'){selected=-1;window.resetCam()}
-});
-function resize(){
- if(!renderer||!camera)return;
- const w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;
- renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
-}
-addEventListener('resize',resize);
-new ResizeObserver(resize).observe(wrap);
-document.addEventListener('fullscreenchange',()=>setTimeout(resize,60));
-let visible=true;
-new IntersectionObserver(es=>visible=es[0].isIntersecting).observe(wrap);
-let lastStateSig='',frames=0,fpsStart=performance.now(),fps=0,frameMs=0,lastT=0,adaptAt=0;
-window.__perf={get fps(){return fps},get frameMs(){return frameMs},get nodes(){return nodes.length},get mode(){return currentMode},synthetic:perfCount};
-function loop(t){
- requestAnimationFrame(loop);
- if(!webglOk||!renderer||!visible||document.hidden){lastT=t;return;}
- const dt=lastT?t-lastT:16.7;lastT=t;
- frames++;frameMs=frameMs*.92+dt*.08;
- if(t-fpsStart>=500){fps=Math.round(frames*1000/(t-fpsStart));frames=0;fpsStart=t;
-  $('uPerf').textContent='FPS '+fps+' · '+frameMs.toFixed(1)+' ms · '+nodes.length+' nodes'+(perfCount?' · SYNTHETIC TEST':'');
-  const ps=$('perfStats');if(ps)ps.textContent='FPS '+fps+' · avg frame '+frameMs.toFixed(2)+' ms · draw calls '+(renderer.info.render.calls)+' · triangles '+(renderer.info.render.triangles)+' · quality level '+qualityLevel;
-  if(quality==='auto'&&t-adaptAt>1200){
-   if(fps<28&&qualityLevel>0){qualityLevel--;applyQuality();adaptAt=t}
-   else if(fps>57&&qualityLevel<2&&nodes.length<700){qualityLevel++;applyQuality();adaptAt=t}
-  }
- }
- // pick up fresh workspace data without a hard dependency on load order
- const s=state();
- const sig=[(s.agents||[]).length,(s.missions||[]).length,(s.evidence||[]).length,(s.ledger||[]).length,(s.security||[]).length,s.orgId||''].join(':');
- if(sig!==lastStateSig){lastStateSig=sig;drawUniverse()}
- if(camGoal){
-  theta+=(camGoal.theta-theta)*.07;phi+=(camGoal.phi-phi)*.07;radius+=(camGoal.radius-radius)*.07;
-  target.lerp(camGoal.target,.07);cam();
-  if(Math.abs(camGoal.radius-radius)<.05&&target.distanceTo(camGoal.target)<.05)camGoal=null;
- }
- if(transition&&inst){
-  const k=Math.min(1,(t-transition.start)/900),ease=1-Math.pow(1-k,3);
-  nodes.forEach((n,i)=>{positions[i].lerpVectors(transition.from[i],transition.to[i],ease)});
-  if(k>=1)transition=null;
-  drawUniversePositions(t);
- }else if(inst&&!reduced()){
-  drawUniversePositions(t);
- }
- if(!reduced()){
-  coreMat.uniforms.uTime.value=t*.001;
-  core.rotation.y=t*.00022;cage.rotation.y=-t*.00016;cage.rotation.x=t*.00007;
-  stars.rotation.y=t*.000008;if(dust)dust.rotation.y=-t*.00002;
-  rings.forEach(r=>{r.rotation.z+=r.userData.spin;r.rotation.x+=r.userData.spin*.35});
-  const glow=scene.getObjectByName('coreGlow');
-  if(glow){const p=21+Math.sin(t*.0011)*2.4;glow.scale.set(p,p,1)}
-  if(packets&&packetData.length){
-   const attr=packets.geometry.getAttribute('position');
-   packetData.forEach((p,k)=>{
-    const a=p.a===-1?new THREE.Vector3():positions[p.a],b=p.b===-1?new THREE.Vector3():positions[p.b];
-    if(!a||!b)return;
-    const u=(t*.0001*p.speed*10+p.off)%1;
-    const lift=Math.sin(u*Math.PI)*2.4;
-    attr.setXYZ(k,a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u+lift,a.z+(b.z-a.z)*u);
-   });
-   attr.needsUpdate=true;
-  }
- }
- renderer.render(scene,camera);
-}
-function drawUniversePositions(t){
- if(!inst)return;
- const visibleSet=visibleSetCache;
- const step=nodes.length>1200?3:1;
- const frame=Math.floor(t/16);
- nodes.forEach((n,i)=>{
-  if(step>1&&(i+frame)%step!==0&&i!==selected)return;
-  const active=['active','running','verification','high','critical'].includes(n.status);
-  if(!transition&&!active&&i!==selected)return; // static nodes keep their instance matrix
-  const pulse=reduced()?1:(i===selected?1.35+Math.sin(t*.005)*.12:active?1+Math.sin(t*.003+i)*.13:1);
-  dummy.position.copy(positions[i]);
-  if(!reduced()&&active)dummy.position.y+=Math.sin(t*.0016+i*1.7)*.22;
-  dummy.rotation.set(hashStr(n.id)*3+(reduced()?0:t*.0004),hashStr(n.id+'r')*3,0);
-  dummy.scale.setScalar(visibleSet.has(i)?baseScales[i]*.58*pulse:.0001);
-  dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);
- });
- inst.instanceMatrix.needsUpdate=true;
- if(halos){
-  const attr=halos.geometry.getAttribute('position');
-  nodes.forEach((n,i)=>attr.setXYZ(i,positions[i].x,positions[i].y,positions[i].z));
-  attr.needsUpdate=true;
- }
-}
-if(webglOk){
- initScene();applyQuality();resize();cam();drawUniverse();requestAnimationFrame(loop);
-}else{
- drawUniverse();
-}
-</script></body></html>
+
+
+
+
+<script src="/app.js" defer></script><script type="module" src="/universe.js"></script></body></html>

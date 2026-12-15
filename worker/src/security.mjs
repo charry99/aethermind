@@ -3,9 +3,11 @@
 // Production should also enable Cloudflare rate-limiting rules (see docs/PHASE13-SECURITY.md).
 export const CSP = [
   "default-src 'self'",
-  // Inline script/style exist in public/index.html; removing them is a separate refactor.
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
+  // Phase 17: JS extracted to /app.js + /universe.js, handlers delegated. No script unsafe-inline/eval.
+  // Inline style attributes remain for dynamic bars; scoped to style-src-attr only.
+  "script-src 'self'",
+  "style-src 'self'",
+  "style-src-attr 'unsafe-inline'",
   "img-src 'self' data:",
   "font-src 'self'",
   "connect-src 'self'",
@@ -51,7 +53,7 @@ export function clientIp(req) {
 // Auth: 20 attempts / 5 min / IP. Writes: 120/min/IP. Reads: 600/min/IP.
 export function checkRate(req, pathname) {
   const ip = clientIp(req);
-  if (pathname === '/api/login' || pathname === '/api/register') return rateLimit('auth:' + ip, 20, 5 * 60e3);
+  if (['/api/login','/api/register','/api/account/mfa/verify','/api/account/password/request-reset','/api/account/password/reset','/api/account/email/verify'].includes(pathname)) return rateLimit('auth:' + ip, 20, 5 * 60e3);
   // Per-principal bucket (token fingerprint, never the token itself) so one
   // account/key cannot exhaust the shared IP budget for everyone behind a NAT.
   const auth = req.headers.get('authorization') || '';
@@ -66,8 +68,9 @@ export function checkRate(req, pathname) {
   if (!byIp.ok) return byIp;
   return rateLimit('read' + principal + ':' + ip, 600, 60e3);
 }
-// CSRF: auth is Bearer header (not cookie), so classic CSRF does not apply.
-// Defence in depth: reject cross-origin writes and non-JSON write bodies.
+// CSRF: Bearer/API-key auth is not ambient. Cookie auth IS ambient, so cookie-auth
+// writes additionally require the double-submit X-CSRF-Token (checked in index.mjs
+// against the session's stored csrf_hash). Origin + JSON checks apply to all writes.
 export function csrfCheck(req, url) {
   if (req.method === 'GET' || req.method === 'HEAD') return null;
   const origin = req.headers.get('origin');
@@ -91,3 +94,24 @@ export function validPassword(pw) {
   return typeof pw === 'string' && pw.length >= 10 && pw.length <= 200 && /[a-zA-Z]/.test(pw) && /[0-9]/.test(pw) && !/^(password\d*|qwerty\d*|letmein\d*|welcome\d*|admin\d*|123456\d*|iloveyou\d*)$/i.test(pw);
 }
 export const MAX_SIM_AMOUNT = 1000000;
+
+export function parseCookies(req) {
+  const out = {};
+  for (const part of String(req.headers.get('cookie') || '').split(';')) {
+    const i = part.indexOf('='); if (i < 1) continue;
+    try { out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } catch {}
+  }
+  return out;
+}
+const cookieAttrs = maxAge => `Path=/; Max-Age=${maxAge}; Secure; SameSite=Lax`;
+export const sessionCookie = token => `am_session=${encodeURIComponent(token)}; HttpOnly; ${cookieAttrs(7 * 86400)}`;
+export const csrfCookie = token => `am_csrf=${encodeURIComponent(token)}; ${cookieAttrs(7 * 86400)}`;
+export const clearAuthCookies = () => [
+  `am_session=; HttpOnly; ${cookieAttrs(0)}`,
+  `am_csrf=; ${cookieAttrs(0)}`,
+];
+export function timingSafeEqualStr(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+}

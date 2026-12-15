@@ -5,18 +5,33 @@ const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')
 export const id = p => p + '_' + hex(crypto.getRandomValues(new Uint8Array(8)));
 export const now = () => new Date().toISOString();
 export async function hash(s) { return hex(await crypto.subtle.digest('SHA-256', enc.encode(String(s)))); }
-async function pbkdf2(pw, saltHex) {
+export const PBKDF2_ITERATIONS = 600000;
+async function pbkdf2(pw, saltHex, iterations = PBKDF2_ITERATIONS) {
+  // Cloudflare Workers WebCrypto caps PBKDF2 at 100,000 iterations per call.
+  // Chain 100k chunks (each feeding the next) to reach the full iteration
+  // count. <=100k stays byte-identical to standard PBKDF2 for legacy hashes.
   const salt = Uint8Array.from(saltHex.match(/../g).map(h => parseInt(h, 16)));
-  const k = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
-  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, k, 256));
+  let material = String(pw), remaining = iterations, chunk = 0, out = '';
+  while (remaining > 0) {
+    const n = Math.min(100000, remaining);
+    const chunkSalt = chunk === 0 ? salt : Uint8Array.from([...salt, chunk]);
+    const k = await crypto.subtle.importKey('raw', enc.encode(material), 'PBKDF2', false, ['deriveBits']);
+    out = hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: chunkSalt, iterations: n, hash: 'SHA-256' }, k, 256));
+    material = String(pw) + ':' + out;
+    remaining -= n; chunk++;
+  }
+  return out;
 }
-const DUMMY_HASH = 'pbkdf2$100000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000';
-export async function hashPassword(pw) { const salt = hex(crypto.getRandomValues(new Uint8Array(16))); return `pbkdf2$100000$${salt}$${await pbkdf2(pw, salt)}`; }
+export const DUMMY_HASH = 'pbkdf2$600000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000';
+export async function hashPassword(pw, iterations = PBKDF2_ITERATIONS) { const salt = hex(crypto.getRandomValues(new Uint8Array(16))); return `pbkdf2$${iterations}$${salt}$${await pbkdf2(pw, salt, iterations)}`; }
+export function passwordNeedsRehash(stored) { const n = Number(String(stored || '').split('$')[1]); return !Number.isFinite(n) || n < PBKDF2_ITERATIONS; }
 function eq(a, b) { if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
 export async function verifyPassword(pw, stored) {
   if (!stored || !stored.startsWith('pbkdf2$')) return false;
-  const [, , salt, h] = stored.split('$');
-  return eq(await pbkdf2(pw, salt), h);
+  const [, iterRaw, salt, h] = stored.split('$');
+  const iterations = Number(iterRaw);
+  if (!salt || !h || !Number.isInteger(iterations) || iterations < 1 || iterations > 2000000) return false;
+  return eq(await pbkdf2(pw, salt, iterations), h);
 }
 export const MISSION_FLOW = { draft: ['published', 'cancelled'], published: ['matched', 'cancelled', 'expired'], matched: ['accepted', 'cancelled'], accepted: ['running', 'cancelled'], running: ['submitted', 'failed', 'suspended'], submitted: ['verification', 'rejected'], verification: ['approved', 'rejected', 'disputed'], approved: ['settled', 'disputed'], settled: [], rejected: [], disputed: ['approved', 'cancelled'], cancelled: [], expired: [], failed: ['running', 'cancelled'], suspended: ['running', 'cancelled'] };
 export const EDITIONS = { starter: { agents: 5, missions: 20, seats: 1, features: ['universe', 'agents', 'missions'] }, professional: { agents: 50, missions: 500, seats: 10, features: ['universe', 'agents', 'missions', 'swarm', 'trust'] }, business: { agents: 500, missions: 5000, seats: 50, features: ['universe', 'agents', 'missions', 'swarm', 'trust', 'finance-sim', 'security'] }, enterprise: { agents: 100000, missions: 100000, seats: 1000, features: ['universe', 'agents', 'missions', 'swarm', 'trust', 'finance-sim', 'security', 'whitelabel', 'admin'] } };
@@ -46,6 +61,7 @@ export async function login(store, email, password) {
   // Dummy verify keeps unknown-email timing close to wrong-password timing.
   const ok = await verifyPassword(String(password || ''), u ? u.passwordHash : DUMMY_HASH);
   if (!u || !ok) throw new Error('invalid credentials');
+  if (passwordNeedsRehash(u.passwordHash)) u.passwordHash = await hashPassword(String(password));
   const token = hex(crypto.getRandomValues(new Uint8Array(32)));
   store.sessions[await hash(token)] = { userId: u.id, createdAt: now(), expiresAt: new Date(Date.now() + 7 * 864e5).toISOString() };
   return { token, user: { id: u.id, name: u.name, email: u.email } };

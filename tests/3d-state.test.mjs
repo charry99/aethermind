@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import vm from 'node:vm';
-const html=fs.readFileSync(new URL('../public/index.html',import.meta.url),'utf8');
+const html=fs.readFileSync(new URL('../public/universe.js',import.meta.url),'utf8');
 const start=html.lastIndexOf('const MODES='); const end=html.indexOf('window.buildSceneModel=buildSceneModel;');
 assert.ok(start>0&&end>start,'3D model segment present');
 const ctx={window:{},console,URLSearchParams}; vm.createContext(ctx);
