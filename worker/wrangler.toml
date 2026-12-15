@@ -1,0 +1,16 @@
+name = "aethermind-staging"
+main = "src/index.mjs"
+compatibility_date = "2026-12-14"
+
+[vars]
+AETHERMIND_DATA_MODE = "normalized"
+
+[assets]
+directory = "../public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "aethermind_db"
+database_name = "aethermind-db"
+database_id = "38605077-26eb-4263-b1de-2fa649cec043"

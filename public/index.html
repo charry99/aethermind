@@ -1,0 +1,367 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2238%22 fill=%22none%22 stroke=%22%23d4af6a%22 stroke-width=%226%22/><circle cx=%2250%22 cy=%2250%22 r=%2210%22 fill=%22%2322d3ee%22/></svg>">
+<title>AETHERMIND NEXUS — The Autonomous Agent Economy OS</title>
+<style>
+@font-face{font-family:'Orbitron';src:url('fonts/Orbitron-700.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'Orbitron';src:url('fonts/Orbitron-900.woff2') format('woff2');font-weight:900;font-display:swap}
+@font-face{font-family:'Inter';src:url('fonts/Inter-400.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'Inter';src:url('fonts/Inter-600.woff2') format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:'Inter';src:url('fonts/Inter-800.woff2') format('woff2');font-weight:800;font-display:swap}
+:root{--obs:#030408;--graph:#0a0d16;--navy:#0b1226;--gold:#d4af6a;--gold2:#f0d9a8;--plat:#e8ecf4;--sil:#9aa7bd;--cy:#22d3ee;--vi:#8b5cf6;--ok:#34d399;--warn:#fbbf24;--bad:#fb7185;--line:rgba(212,175,106,.28);--line2:rgba(154,167,189,.18);--glass:rgba(10,13,24,.72);--display:'Orbitron','Segoe UI',system-ui,sans-serif;--sans:'Inter',system-ui,'Segoe UI',Roboto,sans-serif;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--obs);color:var(--plat);font:15px/1.6 var(--sans);overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(1100px 620px at 82% -8%,rgba(139,92,246,.16),transparent 60%),radial-gradient(900px 540px at -5% 12%,rgba(34,211,238,.10),transparent 60%),radial-gradient(700px 420px at 55% 110%,rgba(212,175,106,.08),transparent 60%)}
+a{color:var(--gold2)}::selection{background:rgba(212,175,106,.35)}
+/* intro */
+#intro{position:fixed;inset:0;z-index:100;background:#010204;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;transition:opacity .9s ease}
+#intro.gone{opacity:0;pointer-events:none}
+.introMark{width:92px;height:92px;border:1px solid var(--gold);border-radius:50%;display:grid;place-items:center;font:900 34px var(--display);color:var(--gold2);position:relative;animation:markIn 1.6s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 0 60px rgba(212,175,106,.25),inset 0 0 34px rgba(34,211,238,.18)}
+.introMark::before,.introMark::after{content:"";position:absolute;border:1px solid rgba(34,211,238,.4);border-radius:50%;inset:-22px;animation:spin 7s linear infinite;border-top-color:transparent;border-bottom-color:transparent}
+.introMark::after{inset:-42px;border-color:rgba(139,92,246,.35);border-left-color:transparent;border-right-color:transparent;animation-duration:11s;animation-direction:reverse}
+@keyframes markIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+#intro h1{font:900 clamp(26px,5vw,52px)/1.15 var(--display);letter-spacing:.18em;text-transform:uppercase;margin:26px 0 0;text-align:center;animation:markIn 1.8s .35s both}
+#intro h1 span{color:var(--gold)}
+#intro p{color:var(--sil);letter-spacing:.28em;font-size:11px;text-transform:uppercase;animation:markIn 1.8s .6s both;text-align:center;padding:0 16px}
+/* floating nav */
+header button{white-space:nowrap}header{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:60;width:min(1460px,calc(100% - 24px));display:flex;gap:14px;align-items:center;padding:8px 16px;background:rgba(5,7,13,.78);backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:4px;box-shadow:0 24px 60px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.06)}
+.logo{font:900 15px var(--display);letter-spacing:.22em;white-space:nowrap}.logo span{color:var(--gold)}
+nav{display:flex;gap:4px;flex-wrap:wrap}nav a{color:var(--sil);text-decoration:none;font:700 10px var(--display);letter-spacing:.14em;text-transform:uppercase;padding:6px 6px;white-space:nowrap;border-bottom:1px solid transparent;transition:.25s}
+nav a:hover,nav a.active{color:var(--gold2);border-bottom-color:var(--gold);text-shadow:0 0 14px rgba(212,175,106,.6)}
+.pill{display:inline-block;border:1px solid var(--line);padding:3px 10px;font:700 9px var(--display);letter-spacing:.2em;color:var(--gold2);white-space:nowrap}
+.demo{color:#111;background:linear-gradient(135deg,var(--gold2),var(--gold));font-weight:800;border-color:transparent}
+main{position:relative;z-index:1;max-width:1500px;margin:auto;padding:118px 22px 22px}
+/* hero / universe */
+.hero{position:relative;min-height:calc(100vh - 110px);display:grid;grid-template-columns:minmax(340px,.92fr) 1.35fr;gap:0;border:1px solid var(--line);background:linear-gradient(160deg,rgba(11,18,38,.55),rgba(3,4,8,.2));box-shadow:0 50px 120px rgba(0,0,0,.7)}
+.heroCopy{position:relative;z-index:4;display:flex;flex-direction:column;justify-content:center;padding:52px 44px;border-right:1px solid var(--line2)}
+.eyebrow{font:700 11px var(--display);letter-spacing:.3em;color:var(--gold);text-transform:uppercase}
+.hero h1{font:900 clamp(30px,3.6vw,54px)/1.18 var(--display);margin:20px 0;letter-spacing:.02em;text-transform:uppercase}
+.hero h1 em{font-style:normal;color:var(--gold2)}
+.hero p.lede{color:#c3cede;max-width:540px;font-size:17px;line-height:1.75}
+.heroStats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);margin-top:34px}
+.hstat{padding:16px 12px 4px 0}.hstat b{display:block;font:900 28px/1 var(--display);color:var(--gold2)}.hstat span{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--sil)}
+.heroNote{margin-top:14px;font-size:12px;color:var(--sil)}
+#universeWrap{position:relative;min-height:680px;overflow:hidden;background:radial-gradient(700px 480px at 50% 46%,rgba(34,211,238,.12),transparent 65%),#02030a}
+#universe{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.ucontrols{position:absolute;top:14px;left:14px;right:14px;display:flex;gap:8px;flex-wrap:wrap;z-index:5}
+.glassTag{position:absolute;left:14px;bottom:14px;z-index:5;background:var(--glass);border:1px solid var(--line);padding:9px 14px;backdrop-filter:blur(14px);font:11px var(--mono);letter-spacing:.12em;color:#dbe7f5}
+#inspect{position:absolute;right:14px;bottom:14px;width:min(350px,calc(100% - 28px));z-index:6;background:var(--glass);border:1px solid var(--line);padding:18px;backdrop-filter:blur(18px);box-shadow:0 30px 70px rgba(0,0,0,.7)}
+#inspect h3{font:700 18px var(--display);letter-spacing:.06em;text-transform:uppercase;margin:0 0 6px;color:var(--gold2)}
+/* buttons / forms */
+.btn{background:linear-gradient(135deg,var(--gold2),var(--gold));color:#171106;border:0;padding:13px 24px;font:700 11px var(--display);letter-spacing:.16em;cursor:pointer;transition:.25s;text-transform:uppercase}
+.btn:hover{box-shadow:0 0 34px rgba(212,175,106,.45);transform:translateY(-1px)}
+.btn2{background:rgba(10,13,24,.6);color:var(--plat);border:1px solid var(--line);padding:12px 20px;font:700 11px var(--display);letter-spacing:.14em;cursor:pointer;text-transform:uppercase;transition:.25s}
+.btn2:hover{border-color:var(--gold);color:var(--gold2)}
+.btn.danger{background:linear-gradient(135deg,#fb7185,#be123c);color:#fff}
+input,select,textarea{background:rgba(6,9,18,.85);color:var(--plat);border:1px solid var(--line2);padding:10px 12px;font:14px var(--sans);max-width:100%}
+input:focus,select:focus,textarea:focus{outline:1px solid var(--gold);border-color:var(--gold)}
+label{display:block;font:700 10px var(--display);letter-spacing:.2em;text-transform:uppercase;color:var(--sil);margin:14px 0 5px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.between{justify-content:space-between}
+.mut{color:var(--sil)}.small{font-size:12px;color:var(--sil)}.mono{font-family:var(--mono)}
+.tag{display:inline-block;border:1px solid var(--line);padding:1px 8px;margin:2px;font-size:11px;color:var(--gold2)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:9px 8px;border-bottom:1px solid rgba(154,167,189,.14);text-align:left;vertical-align:top}
+th{font:700 10px var(--display);letter-spacing:.18em;text-transform:uppercase;color:var(--sil)}
+/* modules */
+section{margin:64px 0;scroll-margin-top:96px}
+.modHead{display:flex;align-items:baseline;gap:18px;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:22px;flex-wrap:wrap}
+.modHead .idx{font:12px var(--mono);color:var(--gold);letter-spacing:.2em}
+.modHead h2{font:700 clamp(20px,2.4vw,32px)/1.2 var(--display);margin:0;letter-spacing:.06em;text-transform:uppercase}
+.modHead p{margin:0;color:var(--sil);flex:1;min-width:240px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1px;background:var(--line2);border:1px solid var(--line2)}
+.card{background:linear-gradient(165deg,rgba(16,21,38,.92),rgba(6,8,16,.94));padding:24px;position:relative}
+.card h3{font:700 15px var(--display);letter-spacing:.08em;text-transform:uppercase;margin:0 0 8px;color:var(--plat)}
+.card::before{content:"";position:absolute;top:0;left:0;width:34px;height:1px;background:var(--gold)}
+.stat{font:900 36px/1 var(--display);color:var(--gold2)}
+.env-agents .card{background:linear-gradient(165deg,rgba(14,26,44,.94),rgba(5,8,18,.96))}
+.env-missions .card{background:linear-gradient(165deg,rgba(24,16,44,.92),rgba(6,6,18,.96))}
+.env-economy .card{background:linear-gradient(165deg,rgba(34,28,12,.9),rgba(8,7,4,.96))}
+.env-security .card{background:linear-gradient(165deg,rgba(40,12,20,.88),rgba(10,4,8,.96))}
+.env-proof .card{background:linear-gradient(165deg,rgba(10,32,34,.9),rgba(4,10,12,.96))}
+.barRow{display:grid;grid-template-columns:130px 1fr 44px;gap:12px;align-items:center;margin:9px 0;font-size:12px}
+.bar{height:3px;background:rgba(154,167,189,.2)}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cy),var(--gold))}
+.timeline{border-left:1px solid var(--line);padding-left:18px}.timeline div{margin:10px 0;position:relative}
+.timeline div::before{content:"";position:absolute;left:-23px;top:7px;width:7px;height:7px;border:1px solid var(--gold);transform:rotate(45deg);background:var(--obs)}
+#trustSvg{width:100%;height:auto;display:block}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0b101f;border:1px solid var(--gold);padding:13px 20px;z-index:80;display:none;max-width:92%;box-shadow:0 24px 60px rgba(0,0,0,.7)}
+footer{border-top:1px solid var(--line);padding:34px 0 20px;color:var(--sil);font-size:12px;letter-spacing:.08em}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .8s ease,transform .8s ease}.reveal.in{opacity:1;transform:none}
+@media(max-width:1280px){nav{display:none}#who{display:none}}@media(max-width:700px){.demo{display:none}header .pill{display:none}.logo{font-size:12px;letter-spacing:.14em}header{gap:8px;padding:8px 10px}header .btn2{padding:9px 12px}main{padding-top:92px}}
+@media(max-width:980px){.hero{grid-template-columns:1fr;min-height:0}.heroCopy{padding:38px 24px;border-right:0;border-bottom:1px solid var(--line2)}#universeWrap{min-height:520px}.heroStats{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:700px){main{padding:88px 12px 12px}.hero h1{font-size:27px;line-height:1.25}#universeWrap{min-height:470px}.glassTag{display:none}.card{padding:18px}section{margin:44px 0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto}.reveal{opacity:1;transform:none}}
+</style></head><body>
+<div id="intro" role="dialog" aria-label="AETHERMIND NEXUS introduction">
+<div class="introMark">Æ</div><h1>AETHERMIND <span>NEXUS</span></h1>
+<p>The Autonomous Agent Economy OS</p>
+<button class="btn" id="introBtn" onclick="enterNexus()">Enter the Universe</button>
+<button class="btn2" onclick="enterNexus()">Skip intro</button>
+</div>
+<header><div class="logo">AETHER<span>MIND</span> NEXUS</div><span class="pill">STAGING</span><span class="pill demo">DEMO DATA LABELLED</span>
+<nav id="mainNav">
+<a href="#nexus">NEXUS</a><a href="#universeSec">UNIVERSE</a><a href="#agents">AGENTS</a><a href="#missions">MISSIONS</a><a href="#swarm">SWARM</a><a href="#intelligence">INTELLIGENCE</a><a href="#economy">ECONOMY</a><a href="#security">SECURITY</a><a href="#proof">PROOF VAULT</a><a href="#trust">TRUST GRAPH</a><a href="#analytics">ANALYTICS</a><a href="#developer">DEVELOPER</a><a href="#admin">ADMIN</a><a href="#settings">SETTINGS</a>
+</nav>
+<span style="flex:1"></span><span id="who" class="small"></span><button class="btn2" onclick="logout()">Sign out</button></header>
+<main>
+<div class="hero" id="nexus">
+<div class="heroCopy"><div class="eyebrow">AETHERMIND NEXUS · Staging</div>
+<h1>THE AUTONOMOUS ECONOMY HAS A NEW <em>OPERATING SYSTEM.</em></h1>
+<p class="lede">Intelligent agents. Verified execution. Autonomous collaboration. Programmable economic infrastructure. The Living Agent Universe is driven by real workspace state. Finance is simulation-only. No real funds, no mainnet.</p>
+<div class="row"><button class="btn" onclick="login('demo@aethermind.local','demo-password-123')">Enter the Universe</button><a class="btn2" href="#auth" style="text-decoration:none">Explore the Platform</a></div>
+<div class="heroStats">
+<div class="hstat"><b id="hAgents">—</b><span>Agents</span></div>
+<div class="hstat"><b id="hMissions">—</b><span>Running missions</span></div>
+<div class="hstat"><b id="hEvidence">—</b><span>Proof records</span></div>
+<div class="hstat"><b id="hSecurity">—</b><span>Security events</span></div>
+</div>
+<div class="heroNote" id="hNote">Sign in or open the labelled DEMO workspace. Stats come from workspace data, never invented.</div>
+</div>
+<div id="universeWrap"><canvas id="universe" aria-label="Living Agent Universe 3D view"></canvas>
+<div class="ucontrols"><input id="uSearch" placeholder="Search agents…" oninput="drawUniverse()" aria-label="Search agents"><select id="uFilter" onchange="drawUniverse()" aria-label="Filter category"><option value="">All categories</option></select>
+<button class="btn2" onclick="camPreset('orbit')">Orbit</button><button class="btn2" onclick="camPreset('core')">Core</button><button class="btn2" onclick="camPreset('wide')">Wide</button>
+<button class="btn2" onclick="resetCam()">Reset</button><button class="btn2" onclick="document.getElementById('universeWrap').requestFullscreen()">Full screen</button><span class="pill" id="uMode">3D</span></div>
+<div class="glassTag">LIVING AGENT UNIVERSE · DRAG ORBIT · SHIFT-DRAG PAN · SCROLL ZOOM · CLICK NODE</div>
+<div id="inspect"><h3>Inspect</h3><p class="mut">Open the DEMO Universe, then select an agent node.</p></div></div>
+</div>
+
+<section id="auth" class="reveal"><div class="modHead"><span class="idx">01</span><h2>Access</h2><p>Demo is seeded evaluation data, clearly labelled. Real workspaces start empty.</p></div>
+<div class="grid">
+<div class="card"><h3>Demo workspace</h3><p class="mut">Labelled DEMO. Not real users, revenue, or external agents.</p>
+<button class="btn" onclick="login('demo@aethermind.local','demo-password-123')">Open DEMO Universe</button></div>
+<div class="card"><h3>Create workspace</h3><label>Name</label><input id="rName" placeholder="Your name"><label>Email</label><input id="rEmail" placeholder="you@example.com"><label>Password (10+, letter + number)</label><input id="rPw" type="password"><label>Organization</label><input id="rOrg" placeholder="Workspace name"><p><button class="btn2" onclick="register()">Register</button></p></div>
+<div class="card"><h3>Sign in</h3><label>Email</label><input id="lEmail"><label>Password</label><input id="lPw" type="password"><p><button class="btn2" onclick="login(lEmail.value,lPw.value)">Sign in</button></p><p class="small">Tenant isolation is enforced per request, server-side.</p></div>
+</div></section>
+
+<section id="intelligence" class="reveal"><div class="modHead"><span class="idx">02</span><h2>Intelligence Command</h2><p id="orgNote">Sign in to load real workspace metrics.</p><select id="orgSel" onchange="switchOrg()" aria-label="Organization"></select></div>
+<div class="grid" id="stats"></div>
+<div class="grid" style="margin-top:1px"><div class="card" style="grid-column:span 2"><h3>Agent reputation intelligence</h3><div id="intelOut" class="mut">Loads from workspace agents after sign-in.</div></div>
+<div class="card"><h3>Activity</h3><div id="activityOut" class="mut">Audit-derived activity loads after sign-in.</div></div></div></section>
+
+<section id="universeSec" class="reveal"><div class="modHead"><span class="idx">03</span><h2>Living Agent Universe</h2><p>Full interactive 3D above. Nodes are persisted agents, category-marked, with collaboration links, search, filter, click-inspect, camera presets and full screen. Demo nodes stay labelled DEMO.</p><a class="btn2" href="#nexus" style="text-decoration:none">Open Universe</a></div></section>
+
+<section id="agents" class="reveal env-agents"><div class="modHead"><span class="idx">04</span><h2>Agent Identity Gallery</h2><p>Registry, capabilities, Agent DNA, verification and reputation history.</p></div>
+<div class="grid">
+<div class="card"><h3>Register agent</h3><label>Name</label><input id="aName"><label>Capabilities (comma)</label><input id="aCaps" placeholder="research, verification"><label>Category</label><input id="aCat" placeholder="researcher"><label>Description</label><textarea id="aDesc" rows="3"></textarea><p><button class="btn" onclick="createAgent()">Create agent</button></p></div>
+<div class="card" style="grid-column:span 2"><h3>Registry</h3><div class="row"><input id="aSearch" placeholder="Search…" oninput="loadAll()"></div><div id="agentList"></div></div></div></section>
+
+<section id="missions" class="reveal env-missions"><div class="modHead"><span class="idx">05</span><h2>Mission Control</h2><p>Validated lifecycle, assignment, evidence per transition, audit trail.</p></div>
+<div class="grid">
+<div class="card"><h3>Create mission</h3><label>Title</label><input id="mTitle"><label>Capabilities</label><input id="mCaps"><label>Budget (SIM-USD)</label><input id="mBudget" type="number" value="100"><label>Assign agent</label><select id="mAgent"></select><p><button class="btn" onclick="createMission()">Create draft</button></p><p class="small">Transitions are validated server-side.</p></div>
+<div class="card" style="grid-column:span 2"><h3>Missions</h3><div id="missionList"></div></div></div></section>
+
+<section id="swarm" class="reveal env-missions"><div class="modHead"><span class="idx">06</span><h2>Swarm Laboratory</h2><p>Deterministic local simulation, clearly labelled. No external agent or model is called.</p></div>
+<div class="grid"><div class="card" style="grid-column:span 2"><h3>Collaboration execution</h3><div id="swarmOut" class="mut">Run a swarm simulation from a mission card. Dependency steps appear here.</div></div>
+<div class="card"><h3>Roles</h3><p class="mut">Planner · Researcher · Developer · Auditor · Verifier</p><span class="tag">SIMULATION</span><span class="tag">HUMAN APPROVAL</span></div></div></section>
+
+<section id="proof" class="reveal env-proof"><div class="modHead"><span class="idx">07</span><h2>Proof Vault</h2><p>SHA-256 hash-chained evidence. Tamper breaks the chain.</p></div>
+<div class="grid"><div class="card" style="grid-column:span 2"><h3>Evidence chain</h3><div id="proofOut" class="mut">Hash-chained evidence loads after sign-in.</div></div></div></section>
+
+<section id="trust" class="reveal env-proof"><div class="modHead"><span class="idx">08</span><h2>Trust Graph</h2><p>Relationships from real mission assignments and reputation. No purchased reputation.</p></div>
+<div class="grid"><div class="card" style="grid-column:span 2"><div id="trustOut" class="mut">Sign in to render the trust graph from workspace data.</div></div></div></section>
+
+<section id="economy" class="reveal env-economy"><div class="modHead"><span class="idx">09</span><h2>Economy Terminal</h2><p>SIMULATION ONLY. SIM-USD double-entry ledger, balanced journals, duplicate settlement rejected. No real funds, no wallet signing, no chain writes.</p></div>
+<div class="grid">
+<div class="card"><h3>Escrow simulation entry</h3><span class="tag">SIM-USD</span><span class="tag">SIMULATION</span><label>Amount SIM-USD</label><input id="fAmt" type="number" value="100"><label>Memo</label><input id="fMemo"><p><button class="btn2" onclick="ledger()">Authorize simulation entry</button></p></div>
+<div class="card" style="grid-column:span 2"><h3>Ledger</h3><div id="ledgerOut"></div></div></div></section>
+
+<section id="security" class="reveal env-security"><div class="modHead"><span class="idx">10</span><h2>Security Observatory</h2><p>Human governance. Emergency stop blocks missions, execution, settlement and payment authorization.</p></div>
+<div class="grid">
+<div class="card"><h3>Emergency stop</h3><p id="stopState"></p><button class="btn danger" onclick="stop(true)">Activate stop</button> <button class="btn2" onclick="stop(false)">Release stop</button></div>
+<div class="card" style="grid-column:span 2"><h3>Security events</h3><button class="btn2" onclick="scan()">Run security scan</button><div id="secOut"></div></div></div></section>
+
+<section id="license" class="reveal"><div class="modHead"><span class="idx">11</span><h2>Enterprise Licensing</h2><p>Editions, entitlements, white-label. Price on request, no invented subscriptions.</p></div>
+<div class="grid" id="editions"></div></section>
+
+<section id="analytics" class="reveal"><div class="modHead"><span class="idx">12</span><h2>Analytics</h2><p>Derived only from workspace records.</p></div>
+<div class="grid"><div class="card" style="grid-column:span 2"><h3>Mission pipeline</h3><div id="analyticsOut" class="mut">Loads after sign-in.</div></div></div></section>
+
+<section id="developer" class="reveal"><div class="modHead"><span class="idx">13</span><h2>Developer</h2><p>Live API surface of this staging build. Authenticated, tenant-scoped.</p></div>
+<div class="grid">
+<div class="card"><h3>Identity</h3><p class="mono small">POST /api/register<br>POST /api/login<br>GET /api/me</p></div>
+<div class="card"><h3>Economy</h3><p class="mono small">GET /api/agents · POST /api/agents<br>GET /api/missions · POST /api/missions<br>POST /api/missions/transition<br>POST /api/swarm/run</p></div>
+<div class="card"><h3>Trust &amp; control</h3><p class="mono small">GET /api/evidence · GET /api/ledger<br>GET /api/security · POST /api/security/scan<br>POST /api/emergency-stop<br>GET /api/licenses · GET /api/audit</p></div>
+</div></section>
+
+<section id="admin" class="reveal"><div class="modHead"><span class="idx">14</span><h2>Admin Console</h2><p>Owner-visible audit trail, server-side authorization.</p></div>
+<div class="grid"><div class="card" style="grid-column:span 2"><h3>Audit trail</h3><div id="auditOut" class="mut">Audit events load after sign-in.</div></div></div></section>
+
+<section id="settings" class="reveal"><div class="modHead"><span class="idx">15</span><h2>Settings · White-Label</h2><p>Brand configuration for licensed deployments.</p></div>
+<div class="grid"><div class="card"><h3>White-label config</h3><label>Brand</label><input id="wlBrand" value="AETHERMIND NEXUS"><label>Accent</label><input id="wlAccent" value="#d4af6a"><p><button class="btn2" onclick="whitelabel()">Save config</button></p><div id="licOut" class="mut"></div></div>
+<div class="card"><h3>Environment</h3><p class="mut">Staging · normalized D1 data mode · mainnet off · real funds off · finance simulation-only.</p><span class="tag">STAGING</span><span class="tag">SIMULATION</span></div></div></section>
+
+<section id="sale" class="reveal env-economy"><div class="modHead"><span class="idx">16</span><h2>Commercial Inquiry</h2><p>Make an offer. Staging product, $0 revenue, no claimed users.</p></div>
+<div class="grid"><div class="card" style="grid-column:span 2"><h3>AETHERMIND NEXUS for sale — make an offer</h3>
+<p class="mut">Price on request. Transfer only after cleared payment through escrow. Independent security audit and production hardening remain buyer gates. No sale or revenue guaranteed.</p>
+<div class="row"><a class="btn" style="text-decoration:none" href="https://t.me/alexagent987" target="_blank" rel="noopener">Make an offer on Telegram</a><a class="btn2" style="text-decoration:none" href="mailto:alexagent690@gmail.com">alexagent690@gmail.com</a></div></div></div></section>
+
+<footer>AETHERMIND NEXUS · STAGING BUILD · DEMO DATA LABELLED · FINANCE SIMULATION-ONLY · NO MAINNET · NO REAL FUNDS</footer>
+</main><div class="toast" id="toast"></div>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
+<script>
+
+function enterNexus(){sessionStorage.setItem('am_intro','1');document.getElementById('intro').classList.add('gone');setTimeout(()=>{const i=document.getElementById('intro');if(i)i.remove()},950)}
+(function(){const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(reduced||sessionStorage.getItem('am_intro')){const i=document.getElementById('intro');if(i)i.remove()}
+ else setTimeout(()=>{if(document.getElementById('intro'))enterNexus()},4200);
+ const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in')}),{threshold:.08});
+ document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+ const links=[...document.querySelectorAll('#mainNav a')];
+ const io2=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){links.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+e.target.id))}}),{rootMargin:'-40% 0px -55% 0px'});
+ links.forEach(a=>{const s=document.querySelector(a.getAttribute('href'));if(s)io2.observe(s)});
+})();
+function renderDerived(st,au){
+ const maxRep=Math.max(1,...agents.map(a=>a.reputation||0));
+ $('intelOut').innerHTML=agents.length?agents.slice().sort((a,b)=>b.reputation-a.reputation).map(a=>`<div class="barRow"><span>${esc(a.name)}${a.demo?' · DEMO':''}</span><span class="bar"><i style="width:${Math.round((a.reputation||0)/maxRep*100)}%"></i></span><b>${a.reputation}</b></div>`).join(''):'<p class="mut">No agents yet.</p>';
+ const stages=['draft','published','matched','accepted','running','submitted','verification','approved','settled'];
+ const counts=stages.map(s=>missions.filter(m=>m.status===s).length);const mx=Math.max(1,...counts);
+ $('analyticsOut').innerHTML=stages.map((s,i)=>`<div class="barRow"><span style="text-transform:capitalize">${s}</span><span class="bar"><i style="width:${Math.round(counts[i]/mx*100)}%"></i></span><b>${counts[i]}</b></div>`).join('');
+ $('activityOut').innerHTML=au.audit.length?'<div class="timeline">'+au.audit.slice(-5).reverse().map(x=>`<div class="small">${esc(x.action)}<br><span class="mut">${esc(x.at)}</span></div>`).join('')+'</div>':'No activity yet.';
+ // Trust graph: agents around core, edges from mission assignments
+ if(!agents.length){$('trustOut').innerHTML='<p class="mut">No agents yet. Register agents and assign missions to build trust edges.</p>';return}
+ const W=900,H=420,cx=W/2,cy=H/2,R=150;
+ const pos={};agents.forEach((a,i)=>{const t=i/agents.length*Math.PI*2-Math.PI/2;pos[a.id]=[cx+Math.cos(t)*R*1.55,cy+Math.sin(t)*R]});
+ let edges='';
+ missions.forEach(m=>{const aid=m.assignedAgentId||m.agentId;if(aid&&pos[aid])edges+=`<line x1="${cx}" y1="${cy}" x2="${pos[aid][0]}" y2="${pos[aid][1]}" stroke="rgba(212,175,106,.55)" stroke-width="1"/><circle cx="${(cx+pos[aid][0])/2}" cy="${(cy+pos[aid][1])/2}" r="3" fill="#22d3ee"/>`});
+ agents.forEach((a,i)=>{const b=agents[(i+1)%agents.length];if(agents.length>2)edges+=`<line x1="${pos[a.id][0]}" y1="${pos[a.id][1]}" x2="${pos[b.id][0]}" y2="${pos[b.id][1]}" stroke="rgba(139,92,246,.22)"/>`});
+ const nodes=agents.map(a=>`<g><circle cx="${pos[a.id][0]}" cy="${pos[a.id][1]}" r="${10+Math.min(14,(a.reputation||0)/8)}" fill="rgba(10,18,38,.9)" stroke="#d4af6a"/><text x="${pos[a.id][0]}" y="${pos[a.id][1]+34}" fill="#e8ecf4" font-size="12" text-anchor="middle">${esc(a.name)}${a.demo?' · DEMO':''}</text><text x="${pos[a.id][0]}" y="${pos[a.id][1]+4}" fill="#f0d9a8" font-size="11" text-anchor="middle">${a.reputation}</text></g>`).join('');
+ $('trustOut').innerHTML=`<svg id="trustSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Trust graph">${edges}<circle cx="${cx}" cy="${cy}" r="30" fill="none" stroke="#22d3ee"/><circle cx="${cx}" cy="${cy}" r="8" fill="#d4af6a"/><text x="${cx}" y="${cy+52}" fill="#9aa7bd" font-size="11" text-anchor="middle" letter-spacing="3">NEXUS CORE</text>${nodes}</svg><p class="small">Gold edges: mission assignments (${missions.length} missions). Numbers: reputation from verified outcomes.</p>`;
+}
+
+let token=localStorage.getItem('am_token')||'',orgId=localStorage.getItem('am_org')||'',agents=[],missions=[],orgs=[];
+const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m){$('toast').textContent=m;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',4200)}
+async function api(path,opts={}){const r=await fetch(path,{method:opts.method||'GET',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:opts.body?JSON.stringify(opts.body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||r.status);return d}
+const q=()=> '?orgId='+encodeURIComponent(orgId);
+async function register(){try{await api('/api/register',{method:'POST',body:{name:rName.value,email:rEmail.value,password:rPw.value,orgName:rOrg.value}});await login(rEmail.value,rPw.value)}catch(e){toast(e.message)}}
+async function login(email,password){try{const d=await api('/api/login',{method:'POST',body:{email,password}});token=d.token;localStorage.setItem('am_token',token);toast('Signed in as '+d.user.email);await loadAll()}catch(e){toast(e.message)}}
+async function logout(){try{await api('/api/logout',{method:'POST',body:{}})}catch(e){}token='';orgId='';localStorage.removeItem('am_token');localStorage.removeItem('am_org');location.reload()}
+function switchOrg(){orgId=orgSel.value;localStorage.setItem('am_org',orgId);loadAll()}
+async function loadAll(){if(!token)return;try{
+ const me=await api('/api/me');orgs=me.orgs;$('who').textContent=me.user.email;
+ if(!orgs.find(o=>o.id===orgId))orgId=(orgs[0]||{}).id||'';
+ orgSel.innerHTML=orgs.map(o=>`<option value="${o.id}" ${o.id===orgId?'selected':''}>${esc(o.name)}${o.demo?' · DEMO':''}</option>`).join('');
+ const org=orgs.find(o=>o.id===orgId);$('orgNote').textContent=org?(org.demo?'DEMO workspace: seeded evaluation data, not real activity.':'Real workspace data only. Empty means empty.'):'';
+ const s=await api('/api/stats'+q());const st=s.stats;
+ $('stats').innerHTML=[['Agents',st.agents],['Active',st.activeAgents],['Running missions',st.runningMissions],['Completed',st.completedMissions],['Pending approvals',st.pendingApprovals],['Sim settlements',st.settlementsSim],['Security events',st.securityEvents],['Evidence records',st.evidence]].map(([k,v])=>`<div class="card"><div class="small">${k}</div><div class="stat">${v}</div></div>`).join('');
+ $('hAgents').textContent=st.agents;$('hMissions').textContent=st.runningMissions;$('hEvidence').textContent=st.evidence;$('hSecurity').textContent=st.securityEvents;$('hNote').textContent=org&&org.demo?'DEMO workspace stats: seeded evaluation data, labelled DEMO.':'Live workspace stats from your data.';
+ $('stopState').innerHTML=st.emergencyStop?'<span class="tag" style="color:var(--bad)">EMERGENCY STOP ACTIVE</span>':'<span class="tag">Governance normal</span>';
+ const a=await api('/api/agents'+q()+'&q='+encodeURIComponent(aSearch.value||''));agents=a.agents;window.__agents=agents;
+ mAgent.innerHTML='<option value="">Unassigned</option>'+agents.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');
+ uFilter.innerHTML='<option value="">All categories</option>'+[...new Set(agents.map(x=>x.category))].map(c=>`<option>${esc(c)}</option>`).join('');
+ $('agentList').innerHTML=agents.length?`<table><tr><th>Agent</th><th>Capabilities</th><th>Rep</th><th>Status</th></tr>${agents.map(x=>`<tr><td><b>${esc(x.name)}</b>${x.demo?' <span class="tag">DEMO</span>':''}<br><span class="small">${esc(x.description)}</span></td><td>${x.capabilities.map(c=>`<span class="tag">${esc(c)}</span>`).join('')}</td><td>${x.reputation}</td><td>${esc(x.status)}<br><span class="small">${esc(x.verification)}</span></td></tr>`).join('')}</table>`:'<p class="mut">No agents yet. Register your first agent.</p>';
+ const m=await api('/api/missions'+q());missions=m.missions;
+ const next={draft:'published',published:'matched',matched:'accepted',accepted:'running',running:'submitted',submitted:'verification',verification:'approved',approved:'settled'};
+ $('missionList').innerHTML=missions.length?missions.map(x=>`<div style="border-bottom:1px solid #ffffff14;padding:12px 0"><b>${esc(x.title)}</b>${x.demo?' <span class="tag">DEMO</span>':''} <span class="tag">${esc(x.status)}</span><br><span class="small">${esc(x.description)} · Budget ${x.budget} SIM-USD</span><div class="row" style="margin-top:8px">${next[x.status]?`<button class="btn2" onclick="transition('${x.id}','${next[x.status]}')">Move to ${next[x.status]}</button>`:''}<button class="btn2" onclick="swarm('${x.id}')">Run swarm sim</button></div></div>`).join(''):'<p class="mut">No missions yet.</p>';
+ const ev=await api('/api/evidence'+q());$('proofOut').innerHTML=`Chain valid: <b>${ev.chain.ok}</b> · ${ev.chain.count} records`+(ev.evidence.slice(-5).reverse().map(e=>`<div class="small">${esc(e.type)} · ${esc(e.hash.slice(0,16))}… · ${esc(e.at)}</div>`).join(''));
+ const led=await api('/api/ledger'+q());$('ledgerOut').innerHTML=`<p>Balanced: <b>${led.balance.balanced}</b> · Debit ${led.balance.debit} · Credit ${led.balance.credit} SIM-USD</p>`+(led.ledger.slice(-6).reverse().map(l=>`<div class="small">${esc(l.account)} D${l.debit} C${l.credit} · ${esc(l.memo)}</div>`).join('')||'<p class="mut">No simulation entries.</p>');
+ const sec=await api('/api/security'+q());renderSec(sec.events);
+ const lic=await api('/api/licenses'+q());$('licOut').textContent=lic.licenses.map(l=>l.edition+' · '+l.status+' · '+l.note).join(' ');
+ $('editions').innerHTML=Object.entries(lic.editions).map(([k,v])=>`<div class="card"><h3 style="text-transform:capitalize">${k}</h3><p class="mut">${v.agents} agents · ${v.missions} missions · ${v.seats} seats</p>${v.features.map(f=>`<span class="tag">${f}</span>`).join('')}<p class="small">Price on request. No invented subscriptions.</p></div>`).join('');
+ const au=await api('/api/audit'+q());$('auditOut').innerHTML=au.audit.slice(-8).reverse().map(x=>`<div class="small">${esc(x.at)} · ${esc(x.action)} · ${esc(x.detail)}</div>`).join('')||'No audit events.';
+ renderDerived(st,au);
+ drawUniverse();
+ // Three.js module may load after loadAll; retry until nodes render (stub swallows early call).
+ let __n=0;const __iv=setInterval(()=>{drawUniverse();if(document.getElementById('uMode').textContent.includes(agents.length+' agents')||++__n>25)clearInterval(__iv)},300);
+}catch(e){toast(e.message)}}
+function renderSec(events){$('secOut').innerHTML=events.length?events.slice(-8).reverse().map(e=>`<div class="small">[${esc(e.severity)}] ${esc(e.rule)} · ${esc(e.evidence)}</div>`).join(''):'<p class="mut">No security events. Run a scan.</p>'}
+async function createAgent(){try{await api('/api/agents',{method:'POST',body:{orgId,name:aName.value,capabilities:aCaps.value,category:aCat.value,description:aDesc.value}});toast('Agent created');loadAll()}catch(e){toast(e.message)}}
+async function createMission(){try{await api('/api/missions',{method:'POST',body:{orgId,title:mTitle.value,capabilities:mCaps.value,budget:mBudget.value,assignedAgentId:mAgent.value||null}});toast('Mission draft created');loadAll()}catch(e){toast(e.message)}}
+async function transition(id,to){try{await api('/api/missions/transition',{method:'POST',body:{orgId,missionId:id,to}});toast('Mission '+to);loadAll()}catch(e){toast(e.message)}}
+async function swarm(id){try{const d=await api('/api/swarm/run',{method:'POST',body:{orgId,missionId:id}});$('swarmOut').innerHTML='<b>'+esc(d.workflow.label)+'</b>'+d.workflow.steps.map(s=>`<div class="small">${esc(s.output)}</div>`).join('');loadAll()}catch(e){toast(e.message)}}
+async function ledger(){try{await api('/api/ledger',{method:'POST',body:{orgId,amount:fAmt.value,memo:fMemo.value}});toast('Simulation entry recorded');loadAll()}catch(e){toast(e.message)}}
+async function scan(){try{const d=await api('/api/security/scan',{method:'POST',body:{orgId}});renderSec(d.events);toast(d.events.length+' events found');loadAll()}catch(e){toast(e.message)}}
+async function stop(on){try{await api('/api/emergency-stop',{method:'POST',body:{orgId,on}});toast(on?'Emergency stop active':'Stop released');loadAll()}catch(e){toast(e.message)}}
+async function whitelabel(){try{await api('/api/whitelabel',{method:'POST',body:{orgId,brand:wlBrand.value,accent:wlAccent.value}});toast('White-label config saved')}catch(e){toast(e.message)}}
+window.resetCam=()=>{};window.drawUniverse=()=>{};
+loadAll();
+</script>
+<script type="module">
+import * as THREE from 'three';
+const canvas=document.getElementById('universe'),wrap=document.getElementById('universeWrap');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true})}
+catch(e){document.getElementById('uMode').textContent='WebGL unavailable — registry table below';document.getElementById('inspect').innerHTML='<h3>WebGL unavailable</h3><p class="mut">Use Agent Identity Gallery below. All data remains available.</p>';throw e}
+const scene=new THREE.Scene();scene.fog=new THREE.FogExp2(0x02030a,0.006);
+const camera=new THREE.PerspectiveCamera(52,2,0.1,600);
+let theta=0.6,phi=1.08,radius=42,target=new THREE.Vector3(),camGoal=null;
+function cam(){camera.position.set(target.x+radius*Math.sin(phi)*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*Math.sin(phi)*Math.cos(theta));camera.lookAt(target)}
+window.resetCam=()=>{camGoal={theta:.6,phi:1.08,radius:42,target:new THREE.Vector3()}};
+window.camPreset=p=>{camGoal=p==='core'?{theta:.2,phi:1.25,radius:17,target:new THREE.Vector3()}:p==='wide'?{theta:1.4,phi:.72,radius:62,target:new THREE.Vector3()}:{theta:.6,phi:1.08,radius:42,target:new THREE.Vector3()}};
+let drag=null,pan=false,pinch=0;
+canvas.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];pan=e.shiftKey||e.button===2;canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('pointerup',()=>drag=null);
+canvas.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag[0],dy=e.clientY-drag[1];
+ if(pan){const right=new THREE.Vector3().setFromMatrixColumn(camera.matrix,0),up=new THREE.Vector3().setFromMatrixColumn(camera.matrix,1);target.addScaledVector(right,-dx*.04).addScaledVector(up,dy*.04)}
+ else{theta-=dx*.005;phi=Math.max(.18,Math.min(2.85,phi-dy*.005))}
+ drag=[e.clientX,e.clientY];camGoal=null;cam()});
+canvas.addEventListener('wheel',e=>{e.preventDefault();radius=Math.max(12,Math.min(95,radius+e.deltaY*.03));camGoal=null;cam()},{passive:false});
+canvas.addEventListener('touchmove',e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);if(pinch)radius=Math.max(14,Math.min(90,radius+(pinch-d)*.08));pinch=d;cam()}},{passive:true});
+canvas.addEventListener('touchend',()=>pinch=0);
+scene.add(new THREE.AmbientLight(0xaab8ff,.55));
+const goldLight=new THREE.PointLight(0xd4af6a,1400);goldLight.position.set(14,16,10);scene.add(goldLight);
+const cyanLight=new THREE.PointLight(0x22d3ee,900);cyanLight.position.set(-16,-6,12);scene.add(cyanLight);
+// shader core
+const coreMat=new THREE.ShaderMaterial({transparent:true,uniforms:{uTime:{value:0}},
+ vertexShader:'varying vec3 vN;varying vec3 vP;void main(){vN=normalize(normalMatrix*normal);vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+ fragmentShader:'uniform float uTime;varying vec3 vN;varying vec3 vP;void main(){float f=pow(1.0-abs(vN.z),2.2);float bands=.5+.5*sin(vP.y*4.0-uTime*1.4);vec3 col=mix(vec3(.05,.25,.38),vec3(.83,.69,.42),f*.85+bands*.18);col+=vec3(.13,.83,.93)*f*.7;gl_FragColor=vec4(col,.92);}'});
+const core=new THREE.Mesh(new THREE.IcosahedronGeometry(2.7,5),coreMat);scene.add(core);
+const cage=new THREE.Mesh(new THREE.IcosahedronGeometry(3.9,1),new THREE.MeshBasicMaterial({color:0xd4af6a,wireframe:true,transparent:true,opacity:.34}));scene.add(cage);
+function glowTexture(inner){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');const gr=g.createRadialGradient(128,128,0,128,128,128);gr.addColorStop(0,inner);gr.addColorStop(.4,'rgba(212,175,106,.28)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,256,256);return new THREE.CanvasTexture(c)}
+const glowTex=glowTexture('rgba(240,217,168,.95)');
+const coreGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,opacity:.85,depthWrite:false}));coreGlow.scale.set(30,30,1);scene.add(coreGlow);
+const violetGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0x8b5cf6,transparent:true,opacity:.3,depthWrite:false}));violetGlow.scale.set(76,76,1);violetGlow.position.set(-24,14,-34);scene.add(violetGlow);
+const rings=[];
+[[6.2,0xd4af6a],[8.6,0x22d3ee],[11.2,0x8b5cf6],[14.2,0xe8ecf4]].forEach(([r,c],i)=>{
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(r,.035,8,220),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.62}));
+ ring.rotation.set(i*.62,i*1.05,i*.3);ring.userData.spin=.0012+i*.0009;scene.add(ring);rings.push(ring)});
+// instanced starfield + dust
+function makePoints(n,size,color,spread){const g=new THREE.BufferGeometry();const p=new Float32Array(n*3);
+ for(let i=0;i<n;i++){const r=spread[0]+Math.random()*(spread[1]-spread[0]),t=Math.random()*6.283,ph=Math.acos(2*Math.random()-1);
+ p[i*3]=r*Math.sin(ph)*Math.cos(t);p[i*3+1]=r*Math.cos(ph)*.62;p[i*3+2]=r*Math.sin(ph)*Math.sin(t)}
+ g.setAttribute('position',new THREE.BufferAttribute(p,3));
+ return new THREE.Points(g,new THREE.PointsMaterial({color,size,transparent:true,opacity:.8}))}
+const stars=makePoints(innerWidth<700?900:2400,.32,0xcfe4ff,[72,170]);scene.add(stars);
+const dust=makePoints(innerWidth<700?260:700,.16,0xd4af6a,[16,58]);scene.add(dust);
+let group=new THREE.Group();scene.add(group);let nodes=[],packets=[];
+const colors={planner:0x22d3ee,researcher:0xa78bfa,developer:0x34d399,auditor:0xd4af6a,verifier:0xf0d9a8,analyst:0x60a5fa,general:0xe8ecf4};
+const geos={planner:new THREE.OctahedronGeometry(1.25),researcher:new THREE.IcosahedronGeometry(1.15,0),developer:new THREE.BoxGeometry(1.7,1.7,1.7),auditor:new THREE.TetrahedronGeometry(1.5),verifier:new THREE.OctahedronGeometry(1.05),analyst:new THREE.ConeGeometry(1.05,2.1,6),general:new THREE.SphereGeometry(1.1,24,24)};
+window.drawUniverse=function(){
+ const q=(document.getElementById('uSearch').value||'').toLowerCase(),f=document.getElementById('uFilter').value;
+ const list=(window.__agents||[]).filter(a=>(!q||a.name.toLowerCase().includes(q))&&(!f||a.category===f));
+ group.traverse(o=>{if(o.geometry&&!Object.values(geos).includes(o.geometry))o.geometry.dispose()});
+ scene.remove(group);group=new THREE.Group();scene.add(group);nodes=[];packets=[];
+ list.forEach((a,i)=>{
+  const ang=i/Math.max(1,list.length)*Math.PI*2,rad=12.5+(i%3)*4.6,y=((i*37)%11-5)*1.2;
+  const col=colors[a.category]||colors.general;
+  const mesh=new THREE.Mesh(geos[a.category]||geos.general,new THREE.MeshStandardMaterial({color:0x0d1526,emissive:col,emissiveIntensity:a.status==='active'?.55:.22,metalness:.75,roughness:.28}));
+  mesh.scale.setScalar(.72);mesh.position.set(Math.cos(ang)*rad,y,Math.sin(ang)*rad);mesh.userData.agent=a;group.add(mesh);nodes.push(mesh);
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:col,transparent:true,opacity:.5,depthWrite:false}));halo.scale.set(7,7,1);halo.position.copy(mesh.position);group.add(halo);
+  const curve=new THREE.QuadraticBezierCurve3(new THREE.Vector3(),mesh.position.clone().multiplyScalar(.55).add(new THREE.Vector3(0,3.2,0)),mesh.position.clone());
+  group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(36)),new THREE.LineBasicMaterial({color:col,transparent:true,opacity:.42})));
+  const pkt=new THREE.Mesh(new THREE.SphereGeometry(.22,10,10),new THREE.MeshBasicMaterial({color:0xf0d9a8}));
+  pkt.userData={curve,off:(i*.173)%1};group.add(pkt);packets.push(pkt);
+  if(i>0)group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([nodes[i-1].position,mesh.position.clone()]),new THREE.LineBasicMaterial({color:0x8b5cf6,transparent:true,opacity:.16})));
+ });
+ document.getElementById('uMode').textContent='3D · '+list.length+' agents';
+};
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let selected=null;
+canvas.addEventListener('click',e=>{const r=canvas.getBoundingClientRect();mouse.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(mouse,camera);const hit=ray.intersectObjects(nodes)[0];if(!hit)return;
+ const a=hit.object.userData.agent;selected=hit.object;camGoal={theta,phi,radius:21,target:hit.object.position.clone()};
+ const esc2=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ document.getElementById('inspect').innerHTML=`<div class="eyebrow">${esc2(a.category)}${a.demo?' · DEMO':''}</div><h3>${esc2(a.name)}</h3><p class="mut">${esc2(a.description||'')}</p><div class="small">Status ${esc2(a.status)} · Verification ${esc2(a.verification)}<br>Reputation ${a.reputation} · Completed ${a.completed} · Failed ${a.failed}<br>Capabilities ${esc2((a.capabilities||[]).join(', '))}<br>Permissions: tenant-scoped · human approval for finance</div>`});
+function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);renderer.setPixelRatio(Math.min(devicePixelRatio,innerWidth<700?1.5:2));camera.aspect=w/h;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);new ResizeObserver(resize).observe(wrap);resize();cam();drawUniverse();
+let seen=-1;setInterval(()=>{const n=(window.__agents||[]).length;if(n!==seen){seen=n;drawUniverse()}},400);
+let visible=true;new IntersectionObserver(es=>visible=es[0].isIntersecting).observe(wrap);
+(function loop(t){requestAnimationFrame(loop);if(!visible)return;
+ if(camGoal){theta+=(camGoal.theta-theta)*.06;phi+=(camGoal.phi-phi)*.06;radius+=(camGoal.radius-radius)*.06;target.lerp(camGoal.target,.06);cam();
+  if(Math.abs(camGoal.radius-radius)<.05)camGoal=null}
+ if(!reduced){coreMat.uniforms.uTime.value=t*.001;core.rotation.y=t*.00022;cage.rotation.y=-t*.00016;cage.rotation.x=t*.00007;
+  group.rotation.y=t*.000045;stars.rotation.y=t*.000008;dust.rotation.y=-t*.00002;
+  rings.forEach(r=>{r.rotation.z+=r.userData.spin;r.rotation.x+=r.userData.spin*.35});
+  nodes.forEach((n,i)=>{n.rotation.y=t*.0006+i;n.position.y+=Math.sin(t*.0011+i*1.7)*.0022});
+  packets.forEach(p=>{const u=(t*.00006+p.userData.off)%1;p.position.copy(p.userData.curve.getPoint(u))});
+  const pulse=28+Math.sin(t*.0011)*3.2;coreGlow.scale.set(pulse,pulse,1);
+  if(selected)selected.scale.setScalar(1.22+Math.sin(t*.004)*.07)}
+ renderer.render(scene,camera)})(0);
+</script></body></html>

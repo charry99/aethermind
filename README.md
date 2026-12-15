@@ -1,0 +1,90 @@
+# AETHERMIND — The Autonomous Agent Economy OS (staging)
+
+Premium 3D agent-economy platform: Living Agent Universe (Three.js), agent identity/discovery,
+mission lifecycle, deterministic local swarm simulation (labelled), proof vault hash chain,
+simulation-only finance ledger, security events, human governance with emergency stop,
+licensing editions and white-label config, admin audit.
+
+## Run (free, local)
+```bash
+npm install
+npm start        # http://localhost:8791
+npm test         # 48 tests (35 existing + 13 Phase 13 security)
+```
+Demo workspace: click "Open DEMO Universe" (demo@aethermind.local). Demo data is labelled DEMO
+and separated from real workspaces, which start empty.
+
+## Honest status
+- Staging/local build. $0 revenue, no claimed users.
+- Finance/escrow is SIM-USD simulation only. No real funds, no wallet signing, no mainnet,
+  no contract deployment. Chain integration is a read-only adapter interface for future
+  approved work.
+- Swarm execution is deterministic local simulation, labelled in UI and API. No external
+  agent/model is called.
+- Persistence is a local JSON store for evaluation. Production needs PostgreSQL, hardened
+  auth/session management, rate limiting, backups, monitoring and an independent security
+  audit before any enterprise/production claim.
+- Sale: make an offer via Telegram @alexagent987 or alexagent690@gmail.com. Escrow only,
+  transfer after cleared payment. No revenue or sale is guaranteed.
+
+## Architecture
+- `src/core.js` — domain engine: auth (scrypt), tenants, agents, missions, swarm sim,
+  reputation, evidence chain, ledger sim, security scan, licensing editions.
+- `src/server.js` — dependency-light Node HTTP API + static hosting, tenant checks per request.
+- `public/index.html` — premium command center + Three.js Living Agent Universe driven by
+  real workspace agents (orbit/zoom/search/filter/click-inspect/reset/fullscreen,
+  reduced-motion respect, WebGL fallback message).
+- `tests/core.test.js` — auth, tenant isolation, lifecycle, swarm labelling, ledger balance,
+  emergency stop, evidence chain, reputation, demo labelling, security scan.
+
+## Live staging (free Cloudflare)
+- https://aethermind-staging.alexagent690.workers.dev
+- Worker `aethermind-staging` + D1 `aethermind-db` + static assets. No paid plan, no card.
+- Health: https://aethermind-staging.alexagent690.workers.dev/api/health
+  (ok:true, staging, mainnet:false, realFunds:false, finance:simulation-only)
+- Deploy: `cd worker && PATH="$HOME/workspace/tools/wrangler/node_modules/.bin:$PATH" CLOUDFLARE_ACCOUNT_ID=0effbd531bc2d00b1f8a1b64c36f0e33 python3 ~/workspace/custom-connectors/custom.cloudflare/bin/cf-wrangler.py deploy`
+- Worker tests: `node --test tests/worker-core.test.mjs` (3/3). Local tests 14/14.
+- Staging limits in docs/PHASES-AND-LIMITATIONS.md. Not production/enterprise-ready.
+
+## Phase 12 data architecture (DEPLOYED to staging 2026-12-15)
+Normalized D1 schema + repository + idempotent migration + concurrency/tenant/financial
+tests: docs/PHASE12-DATA-ARCHITECTURE.md and docs/PHASE12-REPORTS.md. Live staging runs
+AETHERMIND_DATA_MODE=normalized (Worker 9f9d227b) after verified D1 backup
+(backups/aethermind-db-20261215T053435Z.sql) and migration rehearsal. Legacy entity
+tables remain untouched for rollback. Premium hero: 3D Living Agent Universe above fold
+(screenshots/live-phase12-*.png). Still staging, not production-ready.
+
+## Phase 12.5 NEXUS tech font (DEPLOYED to staging 2026-12-15)
+Luxury NEXUS visual transformation + futuristic tech typography (Orbitron display,
+Inter body, bundled locally in public/fonts/). Worker version
+1f778a45-f482-4583-91fc-100f02fdf9b8, static assets only, normalized D1/backend
+preserved. Rollback: redeploy previous Worker version 9f9d227b or restore D1 backup
+backups/aethermind-db-20261215T053435Z.sql. Live verified: health normalized,
+fonts 200, demo 6 agents, mission draft->settled, ledger balanced, evidence chain ok,
+tests 35/35, console errors none, overflow 0. Screenshots screenshots/live-nexus-tech-*.png
+(identical deployed assets locally, headless Chromium cannot reach workers.dev via VM proxy).
+Still staging, not production-ready.
+
+## Phase 13 security hardening (DEPLOYED to staging 2026-12-15)
+Rate limiting, session logout/rotation/revoke-all, login timing + enumeration fixes,
+password policy, CSP/security headers on API + assets (`public/_headers` added during
+deploy QA: static assets bypass the Worker, so asset headers need that file), CSRF origin
+check, method allowlist, input caps/enums, error-leak fix, audit additions, backup drill
+(`node db/backup-drill.mjs`). Report: docs/PHASE13-SECURITY.md. Tests 48/48.
+Worker version 1c100520-7803-4df3-85ed-0c21fdfcc5c2 (first Phase 13 deploy
+19776d9f-cf63-4f1e-99bc-6e5f8a1c2325, then _headers fix redeploy). Fresh pre-deploy D1
+backup backups/aethermind-db-20261215T060704Z.sql (SHA-256
+c1226300f7f670809156495cd1270e5aefb7421a45e9ced1e556e1813a294f24, drill PASS 427 rows,
+FK violations 0; backup contains password hashes, treat as secret). Rollback: redeploy
+previous Worker 1f778a45 or restore that backup. Live verified: health normalized,
+CSP/HSTS/X-Frame-Options on `/` and `/api/health`, demo login 6 DEMO agents, fresh org
+register/login, agent + mission draft->settled (8 transitions), SIM ledger balanced,
+evidence chain ok (8), cross-tenant 403 (agents/transition/ledger), emergency stop
+blocks then releases, CSRF origin 403, wrong method 405, unknown route 404, logout
+revokes (me after logout 401), rate-limit safe probe only (3 bad logins, all generic
+400; full 429 path covered by tests, not hammered live), console errors none,
+overflow 0 desktop/mobile. Screenshots screenshots/live-phase13-*.png (identical
+deployed assets locally with API routed to live Worker; headless Chromium cannot reach
+workers.dev via VM proxy). Still staging, not production-ready: per-isolate rate
+limiter, CSP unsafe-inline, localStorage token, no MFA/reset/monitoring, independent
+audit required.

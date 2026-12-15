@@ -1,0 +1,8 @@
+node_modules/
+backups/
+data/
+*.sql
+.env
+.env.*
+!.env.example
+.wrangler/

@@ -1,0 +1,82 @@
+// Phase 13 security helpers. Free, dependency-free.
+// Rate limiter is per-isolate in-memory: honest limit, not a global WAF.
+// Production should also enable Cloudflare rate-limiting rules (see docs/PHASE13-SECURITY.md).
+export const CSP = [
+  "default-src 'self'",
+  // Inline script/style exist in public/index.html; removing them is a separate refactor.
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+export const SEC_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'no-referrer',
+  'Cache-Control': 'no-store',
+  'Content-Security-Policy': CSP,
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+};
+export function withSecurityHeaders(resp) {
+  const h = new Headers(resp.headers);
+  for (const [k, v] of Object.entries(SEC_HEADERS)) h.set(k, v);
+  return new Response(resp.body, { status: resp.status, statusText: resp.statusText, headers: h });
+}
+
+const buckets = new Map();
+export function rateLimit(key, limit, windowMs, nowMs = Date.now()) {
+  const b = buckets.get(key);
+  if (!b || nowMs >= b.reset) {
+    buckets.set(key, { count: 1, reset: nowMs + windowMs });
+    if (buckets.size > 10000) for (const [k, v] of buckets) if (nowMs >= v.reset) buckets.delete(k);
+    return { ok: true, remaining: limit - 1, retryAfter: 0 };
+  }
+  b.count++;
+  if (b.count > limit) return { ok: false, remaining: 0, retryAfter: Math.max(1, Math.ceil((b.reset - nowMs) / 1000)) };
+  return { ok: true, remaining: limit - b.count, retryAfter: 0 };
+}
+export const _resetRateLimits = () => buckets.clear();
+export function clientIp(req) {
+  return req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
+}
+// Auth: 20 attempts / 5 min / IP. Writes: 120/min/IP. Reads: 600/min/IP.
+export function checkRate(req, pathname) {
+  const ip = clientIp(req);
+  if (pathname === '/api/login' || pathname === '/api/register') return rateLimit('auth:' + ip, 20, 5 * 60e3);
+  if (req.method !== 'GET') return rateLimit('write:' + ip, 120, 60e3);
+  return rateLimit('read:' + ip, 600, 60e3);
+}
+// CSRF: auth is Bearer header (not cookie), so classic CSRF does not apply.
+// Defence in depth: reject cross-origin POSTs and non-JSON POST bodies.
+export function csrfCheck(req, url) {
+  if (req.method !== 'POST') return null;
+  const origin = req.headers.get('origin');
+  if (origin) {
+    let o; try { o = new URL(origin); } catch { return 'invalid origin'; }
+    if (o.host !== url.host) return 'cross-origin request rejected';
+  }
+  const ct = (req.headers.get('content-type') || '').toLowerCase();
+  if (!ct.includes('application/json')) return 'content-type must be application/json';
+  return null;
+}
+export const cleanStr = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
+export function cleanCaps(v) {
+  const arr = Array.isArray(v) ? v : String(v || '').split(',');
+  return [...new Set(arr.map(s => cleanStr(s, 40).toLowerCase()).filter(s => /^[a-z0-9][a-z0-9 _-]*$/.test(s)))].slice(0, 20);
+}
+export const AGENT_STATUS = ['available', 'active', 'idle', 'failed', 'suspended'];
+export const AGENT_VERIFICATION = ['unverified', 'pending', 'verified'];
+export const enumOr = (v, allowed, dflt) => allowed.includes(v) ? v : dflt;
+export function validPassword(pw) {
+  return typeof pw === 'string' && pw.length >= 10 && pw.length <= 200 && /[a-zA-Z]/.test(pw) && /[0-9]/.test(pw);
+}
+export const MAX_SIM_AMOUNT = 1000000;
