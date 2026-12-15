@@ -1,7 +1,6 @@
-# Phase 17 — Account Security (LOCAL ONLY, 2026-12-15)
+# Phase 17 — Account Security (DEPLOYED to staging, 2026-12-15)
 
-Verdict: **PASS WITH FINDINGS**. Implemented and tested locally. NOT deployed,
-NOT pushed. Live staging still runs commit `195221e6` (Phase 16, 92/92 tests).
+Verdict: **PASS WITH FINDINGS**. Deployed to staging and pushed to main after owner approval (Phase 16, 92/92 tests).
 Finance stays SIM-USD simulation-only; `mainnet:false`, `realFunds:false`.
 No users, revenue, or production readiness is claimed.
 
