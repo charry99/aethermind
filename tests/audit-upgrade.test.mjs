@@ -241,7 +241,7 @@ test('org members, invites, roles, settings (org + user)', async () => {
   // viewer is read-only on upgrade writes
   r = await call('/api/negotiations', { method: 'POST', token: b.token,
     body: { orgId: a.org.id, initiatorAgentId: 'x', counterpartyAgentId: 'y', topic: 'nope' } });
-  assert.equal(r.status, 400); assert.match(r.data.error, /read-only/);
+  assert.equal(r.status, 403); assert.match(r.data.error, /read-only/);
   r = await call(`/api/org/members/${b.user.id}`, { method: 'PATCH', token: a.token,
     body: { orgId: a.org.id, role: 'operator' } });
   assert.equal(r.data.members.find(m => m.userId === b.user.id).role, 'operator');

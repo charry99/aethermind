@@ -205,9 +205,12 @@ export async function updateMission(db, orgId, actor, missionId, b = {}) {
   const expected = b.expectedVersion ?? cur.version;
   const stmts = [db.prepare(`UPDATE missions SET ${sets.join(',')}, version=version+1, updated_at=? WHERE org_id=? AND id=? AND version=?`)
     .bind(...binds, now(), orgId, missionId, expected)];
-  if (b.assignedAgentId) stmts.push(db.prepare('INSERT OR IGNORE INTO mission_assignments(id,org_id,mission_id,agent_id,created_at) VALUES(?,?,?,?,?)')
-    .bind(id('asn'), orgId, missionId, b.assignedAgentId, now()));
-  stmts.push(audit(db, orgId, actor, 'mission.updated', missionId));
+  if (b.assignedAgentId) stmts.push(db.prepare(`INSERT OR IGNORE INTO mission_assignments(id,org_id,mission_id,agent_id,created_at)
+    SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM missions WHERE org_id=? AND id=? AND version=?)`)
+    .bind(id('asn'), orgId, missionId, b.assignedAgentId, now(), orgId, missionId, expected + 1));
+  stmts.push(db.prepare(`INSERT INTO audit_records(id,org_id,actor_user_id,action,detail,created_at)
+    SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM missions WHERE org_id=? AND id=? AND version=?)`)
+    .bind(id('aud'), orgId, actor, 'mission.updated', missionId, now(), orgId, missionId, expected + 1));
   const results = await db.batch(stmts);
   if (!changes(results[0])) throw new repo.ConflictError('mission version conflict or not found in org');
   return missionDetail(db, orgId, missionId);
@@ -357,7 +360,9 @@ export async function negotiationAction(db, orgId, actor, negotiationId, action,
   const results = await db.batch([
     db.prepare(`UPDATE negotiations SET ${sets.join(',')}, version=version+1, updated_at=? WHERE org_id=? AND id=? AND version=? AND status=?`)
       .bind(...binds, now(), orgId, negotiationId, expected, cur.status),
-    audit(db, orgId, actor, 'negotiation.' + to, negotiationId),
+    db.prepare(`INSERT INTO audit_records(id,org_id,actor_user_id,action,detail,created_at)
+      SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM negotiations WHERE org_id=? AND id=? AND version=? AND status=?)`)
+      .bind(id('aud'), orgId, actor, 'negotiation.' + to, negotiationId, now(), orgId, negotiationId, expected + 1, to),
   ]);
   if (!changes(results[0])) throw new repo.ConflictError('negotiation version conflict');
   return getNegotiation(db, orgId, negotiationId);
@@ -394,7 +399,9 @@ export async function allianceAction(db, orgId, actor, allianceId, action, b = {
   const results = await db.batch([
     db.prepare('UPDATE alliances SET status=?, version=version+1, updated_at=? WHERE org_id=? AND id=? AND version=?')
       .bind(to, now(), orgId, allianceId, expected),
-    audit(db, orgId, actor, 'alliance.' + to, allianceId),
+    db.prepare(`INSERT INTO audit_records(id,org_id,actor_user_id,action,detail,created_at)
+      SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM alliances WHERE org_id=? AND id=? AND version=? AND status=?)`)
+      .bind(id('aud'), orgId, actor, 'alliance.' + to, allianceId, now(), orgId, allianceId, expected + 1, to),
   ]);
   if (!changes(results[0])) throw new repo.ConflictError('alliance version conflict');
   return getAlliance(db, orgId, allianceId);
@@ -406,7 +413,7 @@ export async function evidenceReport(db, orgId) {
   const evidence = await repo.listEvidence(db, orgId);
   const chain = await repo.verifyEvidenceChain(db, orgId);
   return { product: 'AETHERMIND', report: 'evidence', generatedAt: now(), org: { id: org.id, name: org.name, demo: org.demo },
-    chain, count: evidence.length, evidence,
+    chain, count: chain.count, returned: evidence.length, truncated: chain.count > evidence.length, evidence,
     note: 'SHA-256 hash-chained records. Simulation platform: no real funds, no chain writes.' };
 }
 export function evidenceReportText(report) {
@@ -455,10 +462,23 @@ export async function ledgerRefund(db, orgId, actor, b = {}, idempotencyKey) {
     debitMinor: Math.round(r.credit * 100 * scale),
     creditMinor: Math.round(r.debit * 100 * scale),
   })).filter(e => e.debitMinor > 0 || e.creditMinor > 0);
-  const result = await repo.postJournal(db, orgId, actor, {
-    missionId: orig.missionId, kind: 'refund-sim',
-    memo: cleanStr(b.memo, 200) || ('refund of ' + journalId), entries, idempotencyKey });
-  await run(db, 'UPDATE ledger_journals SET reverses_journal_id=? WHERE org_id=? AND id=?', journalId, orgId, result.tx);
+  const claimId = id('rfc');
+  const claim = await run(db, `INSERT INTO ledger_refund_claims(id,org_id,journal_id,amount_minor,created_at)
+    SELECT ?,?,?,?,? WHERE COALESCE((SELECT SUM(amount_minor) FROM ledger_refund_claims WHERE org_id=? AND journal_id=?),0)
+      + COALESCE((SELECT SUM(e.debit_minor) FROM ledger_entries e JOIN ledger_journals j ON j.id=e.journal_id
+        WHERE e.org_id=? AND j.reverses_journal_id=? AND NOT EXISTS (SELECT 1 FROM ledger_refund_claims c WHERE c.refund_journal_id=j.id)),0) + ? <= ?`,
+    claimId, orgId, journalId, amountMinor, now(), orgId, journalId, orgId, journalId, amountMinor, origMinor);
+  if (!changes(claim)) throw new Error('refund exceeds original journal total');
+  let result;
+  try {
+    result = await repo.postJournal(db, orgId, actor, {
+      missionId: orig.missionId, kind: 'refund-sim',
+      memo: cleanStr(b.memo, 200) || ('refund of ' + journalId), entries, idempotencyKey });
+  } catch (e) { await run(db, 'DELETE FROM ledger_refund_claims WHERE id=? AND refund_journal_id IS NULL', claimId); throw e; }
+  if (result.idempotentReplay) { await run(db, 'DELETE FROM ledger_refund_claims WHERE id=?', claimId); return { ...(await journalDetail(db, orgId, result.tx)), idempotentReplay: true, note: 'Simulation only. No real funds moved.' }; }
+  await db.batch([
+    db.prepare('UPDATE ledger_journals SET reverses_journal_id=? WHERE org_id=? AND id=?').bind(journalId, orgId, result.tx),
+    db.prepare('UPDATE ledger_refund_claims SET refund_journal_id=? WHERE id=?').bind(result.tx, claimId)]);
   await audit(db, orgId, actor, 'ledger.refund-sim', result.tx + ' reverses ' + journalId).run();
   return { ...(await journalDetail(db, orgId, result.tx)), note: 'Simulation only. No real funds moved.' };
 }
@@ -471,21 +491,30 @@ export async function listMembers(db, orgId) {
 }
 export async function setMemberRole(db, orgId, actor, userId, role) {
   if (!ORG_ROLES.includes(role)) throw new Error('invalid role');
+  const actorRole = await repo.roleOf(db, actor, orgId);
+  if (!ADMIN_ROLES.includes(actorRole)) throw new Error('owner/admin only');
   const cur = await first(db, 'SELECT role FROM memberships WHERE org_id=? AND user_id=?', orgId, userId);
   if (!cur) throw new Error('member not found in org');
+  if ((role === 'org-owner' || cur.role === 'org-owner') && actorRole !== 'org-owner')
+    throw new Error('only org-owner can grant or change org-owner role');
   if (cur.role === 'org-owner' && role !== 'org-owner') {
     const owners = await first(db, "SELECT COUNT(*) c FROM memberships WHERE org_id=? AND role='org-owner'", orgId);
     if (owners.c <= 1) throw new Error('cannot demote the last org-owner');
   }
   await db.batch([
-    db.prepare('UPDATE memberships SET role=? WHERE org_id=? AND user_id=?').bind(role, orgId, userId),
+    db.prepare(`UPDATE memberships SET role=? WHERE org_id=? AND user_id=?
+      AND NOT (role='org-owner' AND ?<>'org-owner' AND (SELECT COUNT(*) FROM memberships WHERE org_id=? AND role='org-owner')<=1)`)
+      .bind(role, orgId, userId, role, orgId),
     audit(db, orgId, actor, 'member.role', userId + ' -> ' + role),
   ]);
   return listMembers(db, orgId);
 }
 export async function removeMember(db, orgId, actor, userId) {
+  const actorRole = await repo.roleOf(db, actor, orgId);
+  if (!ADMIN_ROLES.includes(actorRole)) throw new Error('owner/admin only');
   const cur = await first(db, 'SELECT role FROM memberships WHERE org_id=? AND user_id=?', orgId, userId);
   if (!cur) throw new Error('member not found in org');
+  if (cur.role === 'org-owner' && actorRole !== 'org-owner') throw new Error('only org-owner can remove an org-owner');
   if (cur.role === 'org-owner') {
     const owners = await first(db, "SELECT COUNT(*) c FROM memberships WHERE org_id=? AND role='org-owner'", orgId);
     if (owners.c <= 1) throw new Error('cannot remove the last org-owner');
@@ -502,7 +531,7 @@ export async function createInvite(db, orgId, actor, b = {}, idempotencyKey) {
   const role = enumOr(b.role, ['admin', 'operator', 'developer', 'auditor', 'viewer'], null);
   if (!role) throw new Error('invalid invite role (org-owner cannot be invited)');
   const org = await repo.getOrg(db, orgId);
-  const members = await first(db, 'SELECT COUNT(*) c FROM memberships WHERE org_id=?', orgId);
+  const members = await first(db, "SELECT (SELECT COUNT(*) FROM memberships WHERE org_id=?) + (SELECT COUNT(*) FROM org_invites WHERE org_id=? AND status='pending' AND expires_at>?) c", orgId, orgId, now());
   if (members.c >= EDITIONS[org.edition].seats) throw new Error('seat limit reached for edition ' + org.edition);
   if (idempotencyKey) {
     const prev = await idemLookup(db, orgId, 'invite.create', idempotencyKey);
@@ -540,6 +569,8 @@ export async function acceptInvite(db, user, token) {
   if (r.expires_at <= now()) { await run(db, "UPDATE org_invites SET status='expired' WHERE id=?", r.id); throw new Error('invite expired'); }
   if (r.email.toLowerCase() !== user.email.toLowerCase()) throw new Error('invite was issued to a different email');
   const existing = await first(db, 'SELECT role FROM memberships WHERE org_id=? AND user_id=?', r.org_id, user.id);
+  if (!existing) { const org = await repo.getOrg(db, r.org_id); const mc = await first(db, 'SELECT COUNT(*) c FROM memberships WHERE org_id=?', r.org_id);
+    if (mc.c >= EDITIONS[org.edition].seats) throw new Error('seat limit reached for edition ' + org.edition); }
   const stmts = [db.prepare("UPDATE org_invites SET status='accepted', accepted_by=? WHERE id=? AND status='pending'").bind(user.id, r.id)];
   if (!existing) stmts.push(db.prepare('INSERT INTO memberships(id,org_id,user_id,role,created_at) VALUES(?,?,?,?,?)')
     .bind(id('mem'), r.org_id, user.id, r.role, now()));
@@ -689,8 +720,11 @@ export async function userForApiKey(db, token) {
   if (!token || !token.startsWith('amk_')) return null;
   const r = await first(db, 'SELECT * FROM api_keys WHERE key_hash=?', await hash(token));
   if (!r || r.revoked_at || (r.expires_at && r.expires_at <= now())) return null;
+  const creator = r.created_by ? await first(db, 'SELECT id,name,email,status FROM users WHERE id=?', r.created_by) : null;
+  if (!creator || creator.status === 'suspended') return null;
+  if (!(await repo.roleOf(db, r.created_by, r.org_id))) return null;
+  const org = await repo.getOrg(db, r.org_id); if (!org || org.status === 'suspended') return null;
   await run(db, 'UPDATE api_keys SET last_used_at=? WHERE id=?', now(), r.id);
-  const creator = r.created_by ? await first(db, 'SELECT id,name,email FROM users WHERE id=?', r.created_by) : null;
   return { id: r.created_by, name: creator?.name || 'API key', email: creator?.email || '',
     apiKey: true, apiKeyId: r.id, apiKeyOrgId: r.org_id, scopes: JSON.parse(r.scopes_json || '["read"]') };
 }
@@ -707,10 +741,14 @@ export async function updateOrgSettings(db, orgId, actor, b = {}) {
   const expected = b.expectedVersion ?? cur.version;
   const stmts = [db.prepare('UPDATE organization_settings SET settings_json=?, version=version+1, updated_at=? WHERE org_id=? AND version=?')
       .bind(JSON.stringify(merged), now(), orgId, expected),
-    audit(db, orgId, actor, 'settings.updated', Object.keys(b.settings || {}).join(','))];
+    db.prepare(`INSERT INTO audit_records(id,org_id,actor_user_id,action,detail,created_at)
+      SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM organization_settings WHERE org_id=? AND version=?)`)
+      .bind(id('aud'), orgId, actor, 'settings.updated', Object.keys(b.settings || {}).join(','), now(), orgId, expected + 1)];
   if (b.orgName !== undefined) {
     if (!cleanStr(b.orgName, 120)) throw new Error('org name required');
-    stmts.push(db.prepare('UPDATE organizations SET name=?, version=version+1, updated_at=? WHERE id=?').bind(cleanStr(b.orgName, 120), now(), orgId));
+    stmts.push(db.prepare(`UPDATE organizations SET name=?, version=version+1, updated_at=? WHERE id=?
+      AND EXISTS(SELECT 1 FROM organization_settings WHERE org_id=? AND version=?)`)
+      .bind(cleanStr(b.orgName, 120), now(), orgId, orgId, expected + 1));
   }
   const results = await db.batch(stmts);
   if (!changes(results[0])) throw new repo.ConflictError('settings version conflict');
@@ -788,6 +826,6 @@ export async function adminSetUserStatus(db, actor, userId, status) {
   if (userId === actor && status === 'suspended') throw new Error('platform admin cannot suspend itself');
   const r = await run(db, 'UPDATE users SET status=?, version=version+1, updated_at=? WHERE id=?', status, now(), userId);
   if (!changes(r)) throw new Error('user not found');
-  if (status === 'suspended') await repo.revokeAllSessions(db, userId);
+  if (status === 'suspended') { await repo.revokeAllSessions(db, userId); await run(db, 'UPDATE api_keys SET revoked_at=? WHERE created_by=? AND revoked_at IS NULL', now(), userId); }
   return { userId, status };
 }

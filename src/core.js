@@ -15,12 +15,13 @@ function orgAgents(store,orgId){return store.agents.filter(a=>a.orgId===orgId);}
 function orgMissions(store,orgId){return store.missions.filter(m=>m.orgId===orgId);}
 function canAccess(store,userId,orgId){return store.memberships.some(m=>m.userId===userId&&m.orgId===orgId);}
 function roleOf(store,userId,orgId){const m=store.memberships.find(m=>m.userId===userId&&m.orgId===orgId);return m?m.role:null;}
+function stopped(store,orgId){const o=store.orgs.find(x=>x.id===orgId);return !!(o&&o.emergencyStop);}
 
 function register(store,{name,email,password,orgName}){
   if(!name||!email||!password||password.length<8) throw new Error('name, email and password (8+ chars) required');
   if(store.users.some(u=>u.email===email.toLowerCase())) throw new Error('email already registered');
   const user={id:id('usr'),name,email:email.toLowerCase(),passwordHash:hashPassword(password),createdAt:now()};
-  const org={id:id('org'),name:orgName||(name+' Workspace'),edition:'professional',whiteLabel:{brand:'AETHERMIND',accent:'#22d3ee'},demo:false,createdAt:now()};
+  const org={id:id('org'),name:orgName||(name+' Workspace'),edition:'professional',whiteLabel:{brand:'AETHERMIND',accent:'#22d3ee'},demo:false,emergencyStop:false,createdAt:now()};
   store.users.push(user);store.orgs.push(org);
   store.memberships.push({id:id('mem'),userId:user.id,orgId:org.id,role:'org-owner'});
   store.licenses.push({id:id('lic'),orgId:org.id,edition:org.edition,status:'trial-local',seats:EDITIONS[org.edition].seats,expiresAt:null,note:'Local evaluation license. No payment taken.'});
@@ -31,10 +32,10 @@ function login(store,email,password){
   const u=store.users.find(x=>x.email===String(email).toLowerCase());
   if(!u||!verifyPassword(password,u.passwordHash)) throw new Error('invalid credentials');
   const token=crypto.randomBytes(32).toString('hex');
-  store.sessions[hash(token)]={userId:u.id,createdAt:now()};
+  store.sessions[hash(token)]={userId:u.id,createdAt:now(),expiresAt:new Date(Date.now()+7*864e5).toISOString()};
   return {token,user:{id:u.id,name:u.name,email:u.email}};
 }
-function userForToken(store,token){ if(!token)return null; const s=store.sessions[hash(token)]; if(!s)return null; return store.users.find(u=>u.id===s.userId)||null; }
+function userForToken(store,token){ if(!token)return null; const s=store.sessions[hash(token)]; if(!s||s.revokedAt||(s.expiresAt&&s.expiresAt<=now()))return null; return store.users.find(u=>u.id===s.userId)||null; }
 
 function createAgent(store,orgId,actor,data){
   const org=store.orgs.find(o=>o.id===orgId); if(!org)throw new Error('org not found');
@@ -51,14 +52,14 @@ function searchAgents(store,orgId,q='',cap=''){
     .sort((a,b)=>b.reputation-a.reputation);
 }
 function createMission(store,orgId,actor,data){
-  if(store.emergencyStop) throw new Error('emergency stop active: new missions blocked');
+  if(stopped(store,orgId)) throw new Error('emergency stop active: new missions blocked');
   if(!data.title) throw new Error('mission title required');
   const m={id:id('mis'),orgId,title:String(data.title).slice(0,120),description:String(data.description||'').slice(0,1000),capabilities:Array.isArray(data.capabilities)?data.capabilities:String(data.capabilities||'').split(',').map(s=>s.trim()).filter(Boolean),budget:Number(data.budget)||0,currency:'SIM-USD',deadline:data.deadline||null,status:'draft',assignedAgentId:data.assignedAgentId||null,deliverable:null,verification:null,createdBy:actor,createdAt:now(),demo:!!data.demo,history:[{status:'draft',at:now(),by:actor}]};
   store.missions.push(m);audit(store,orgId,actor,'mission.created',m.title);return m;
 }
 function transitionMission(store,orgId,actor,missionId,to,note=''){
   const m=store.missions.find(x=>x.id===missionId&&x.orgId===orgId); if(!m)throw new Error('mission not found in org');
-  if(store.emergencyStop && ['running','settled'].includes(to)) throw new Error('emergency stop active: execution/settlement blocked');
+  if(stopped(store,orgId) && ['running','settled'].includes(to)) throw new Error('emergency stop active: execution/settlement blocked');
   const allowed=MISSION_FLOW[m.status]||[];
   if(!allowed.includes(to)) throw new Error(`invalid transition ${m.status} -> ${to}`);
   m.status=to;m.history.push({status:to,at:now(),by:actor,note});
@@ -71,18 +72,18 @@ function transitionMission(store,orgId,actor,missionId,to,note=''){
 function addEvidence(store,orgId,actor,type,payload){
   const prev=store.evidence.filter(e=>e.orgId===orgId).slice(-1)[0];
   const prevHash=prev?prev.hash:'GENESIS';
-  const body=JSON.stringify({orgId,actor,type,payload,prevHash,at:now()});
-  const ev={id:id('evd'),orgId,actor,type,payload,prevHash,hash:hash(body),at:now()};
+  const at=now();const body=JSON.stringify({orgId,actor,type,payload,prevHash,at});
+  const ev={id:id('evd'),orgId,actor,type,payload,prevHash,hash:hash(body),at};
   store.evidence.push(ev);return ev;
 }
 function verifyEvidenceChain(store,orgId){
   const list=store.evidence.filter(e=>e.orgId===orgId);let prev='GENESIS';
-  for(const e of list){if(e.prevHash!==prev)return {ok:false,at:e.id};prev=e.hash;}
+  for(const e of list){if(e.prevHash!==prev)return {ok:false,at:e.id};if(hash(JSON.stringify({orgId,actor:e.actor,type:e.type,payload:e.payload,prevHash:e.prevHash,at:e.at}))!==e.hash)return {ok:false,at:e.id,reason:'hash mismatch'};prev=e.hash;}
   return {ok:true,count:list.length};
 }
 // Deterministic local swarm: clearly labelled simulation, no external agent/model calls.
 function runSwarm(store,orgId,actor,missionId){
-  if(store.emergencyStop) throw new Error('emergency stop active');
+  if(stopped(store,orgId)) throw new Error('emergency stop active');
   const m=store.missions.find(x=>x.id===missionId&&x.orgId===orgId); if(!m)throw new Error('mission not found');
   const roles=['planner','researcher','developer','auditor','verifier'];
   const steps=roles.map((role,i)=>({role,status:'done',output:`[${role}] deterministic local step ${i+1} for "${m.title}": ${['plan drafted','requirements checked','deliverable assembled locally','policy scan passed','evidence hashed'][i]}`,at:now()}));
@@ -94,7 +95,7 @@ function runSwarm(store,orgId,actor,missionId){
 }
 // Simulation-only double-entry ledger. No real funds, no chain writes.
 function ledgerEntry(store,orgId,actor,{missionId,amount,memo}){
-  if(store.emergencyStop) throw new Error('emergency stop active: payment authorization blocked');
+  if(stopped(store,orgId)) throw new Error('emergency stop active: payment authorization blocked');
   amount=Number(amount); if(!(amount>0))throw new Error('amount must be positive');
   const tx=id('simtx');
   const rows=[
@@ -121,7 +122,7 @@ function stats(store,orgId){
     runningMissions:missions.filter(m=>m.status==='running').length,completedMissions:missions.filter(m=>['approved','settled'].includes(m.status)).length,
     failedMissions:missions.filter(m=>m.status==='failed').length,pendingApprovals:missions.filter(m=>m.status==='verification').length,
     settlementsSim:store.ledger.filter(l=>l.orgId===orgId).length/2,securityEvents:store.security.filter(s=>s.orgId===orgId&&s.status==='open').length,
-    evidence:store.evidence.filter(e=>e.orgId===orgId).length,emergencyStop:store.emergencyStop};
+    evidence:store.evidence.filter(e=>e.orgId===orgId).length,emergencyStop:stopped(store,orgId)};
 }
 function seedDemo(store){
   if(store.orgs.some(o=>o.demo)) return null;
@@ -134,6 +135,7 @@ function seedDemo(store){
   runSwarm(store,org.id,user.id,m.id);
   ledgerEntry(store,org.id,user.id,{missionId:m.id,amount:250,memo:'DEMO escrow simulation'});
   securityScan(store,org.id);
+  const mem=store.memberships.find(m=>m.userId===user.id&&m.orgId===org.id); if(mem)mem.role='viewer';
   return {user,org};
 }
 module.exports={emptyStore,register,login,userForToken,canAccess,roleOf,createAgent,searchAgents,createMission,transitionMission,addEvidence,verifyEvidenceChain,runSwarm,ledgerEntry,ledgerBalance,securityScan,stats,seedDemo,orgAgents,orgMissions,EDITIONS,MISSION_FLOW,hash};

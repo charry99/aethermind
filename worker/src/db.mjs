@@ -28,8 +28,17 @@ export async function applyMigration(db, version, sqlText) {
       return { version, applied: false, idempotentReplay: true };
     }
   }
-  await db.batch(stmts.map(s => db.prepare(s)));
-  await run(db, 'INSERT INTO schema_migrations(version,applied_at,checksum) VALUES(?,?,?)', version, now(), checksum);
+  // Recoverable: skip ALTER ADD COLUMN for columns already present (partial apply / rollback re-apply).
+  const filtered = [];
+  for (const stmt of stmts) {
+    const m = stmt.match(/^ALTER TABLE (\w+) ADD COLUMN (\w+)/i);
+    if (m) { const cols = await all(db, `PRAGMA table_info(${m[1]})`); if (cols.some(c => c.name === m[2])) continue; }
+    filtered.push(stmt);
+  }
+  const batch = filtered.map(s => db.prepare(s));
+  if (exists) batch.push(db.prepare('INSERT OR IGNORE INTO schema_migrations(version,applied_at,checksum) VALUES(?,?,?)').bind(version, now(), checksum));
+  await db.batch(batch);
+  if (!exists) await run(db, 'INSERT OR IGNORE INTO schema_migrations(version,applied_at,checksum) VALUES(?,?,?)', version, now(), checksum);
   return { version, applied: true, statements: stmts.length };
 }
 
@@ -42,7 +51,7 @@ async function evidenceStmt(db, orgId, actor, type, payload) {
   const prevHash = prev ? prev.hash : 'GENESIS';
   const seq = prev ? prev.seq + 1 : 1;
   const at = now();
-  const body = JSON.stringify({ orgId, actor, type, payload, prevHash, at });
+  const body = JSON.stringify({ orgId, actor: actor || null, type, payload, prevHash, at });
   const ev = { id: id('evd'), orgId, actor, type, payload, prevHash, hash: await hash(body), seq, at };
   const stmt = db.prepare('INSERT INTO evidence_records(id,org_id,actor_user_id,type,payload_json,prev_hash,hash,seq,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
     .bind(ev.id, orgId, actor || null, type, JSON.stringify(payload), prevHash, ev.hash, seq, at);
@@ -62,13 +71,14 @@ export async function register(db, { name, email, password, orgName }) {
   if (!name || !email || !validPassword(password)) throw new Error('name, email and password (10+ chars with a letter and a number) required');
   email = String(email).toLowerCase().trim();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('valid email required');
+  const pwHash = await hashPassword(password);
   if (await first(db, 'SELECT id FROM users WHERE email=? COLLATE NOCASE', email)) throw new Error('registration failed');
   const user = { id: id('usr'), name: cleanStr(name,120), email };
   const org = { id: id('org'), name: cleanStr(orgName || (name + ' Workspace'),120), edition: 'professional', demo: false, emergencyStop: false, whiteLabel: { brand: 'AETHERMIND', accent: '#22d3ee' } };
   const at = now();
   await db.batch([
     db.prepare('INSERT INTO users(id,name,email,password_hash,created_at,updated_at) VALUES(?,?,?,?,?,?)')
-      .bind(user.id, user.name, email, await hashPassword(password), at, at),
+      .bind(user.id, user.name, email, pwHash, at, at),
     db.prepare('INSERT INTO organizations(id,name,edition,demo,emergency_stop,created_at,updated_at) VALUES(?,?,?,0,0,?,?)')
       .bind(org.id, org.name, org.edition, at, at),
     db.prepare('INSERT INTO memberships(id,org_id,user_id,role,created_at) VALUES(?,?,?,?,?)')
@@ -147,7 +157,7 @@ async function capsFor(db, orgId, agentIds) {
   for (const r of rows) (map[r.agent_id] ||= []).push(r.capability);
   return map;
 }
-export async function createAgent(db, orgId, actor, data, idempotencyKey) {
+export async function createAgent(db, orgId, actor, data, idempotencyKey, trusted = false) {
   const org = await requireOrg(db, orgId);
   if (idempotencyKey) {
     const prev = await first(db, 'SELECT resource_id FROM idempotency_keys WHERE org_id=? AND operation=? AND key=?', orgId, 'agent.create', idempotencyKey);
@@ -159,8 +169,8 @@ export async function createAgent(db, orgId, actor, data, idempotencyKey) {
   const caps = cleanCaps(data.capabilities);
   const a = { id: id('agt'), orgId, name: cleanStr(data.name,80), owner: actor, description: cleanStr(data.description,500),
     capabilities: caps, category: cleanStr(data.category||'general',40), status: enumOr(data.status,AGENT_STATUS,'available'),
-    verification: enumOr(data.verification,AGENT_VERIFICATION,'unverified'), protocols: Array.isArray(data.protocols)?data.protocols.slice(0,10).map(x=>cleanStr(x,40)):[], reputation: 0, completed: 0,
-    failed: 0, workload: 0, demo: !!data.demo, version: 1, lastActivity: now(), createdAt: now(),
+    verification: trusted ? enumOr(data.verification,AGENT_VERIFICATION,'unverified') : 'unverified', protocols: Array.isArray(data.protocols)?data.protocols.slice(0,10).map(x=>cleanStr(x,40)):[], reputation: 0, completed: 0,
+    failed: 0, workload: 0, demo: trusted && !!data.demo, version: 1, lastActivity: now(), createdAt: now(),
     dna: { capabilities: caps, category: cleanStr(data.category||'general',40), risk: enumOr(data.risk,['low','standard','high'],'standard'), shadowMode: true } };
   const stmts = [db.prepare(`INSERT INTO agents(id,org_id,owner_user_id,name,description,category,status,verification,protocols_json,dna_json,demo,last_activity_at,created_at,updated_at)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
@@ -209,9 +219,11 @@ function missionShape(r) {
     deliverable: r.deliverable, verification: r.verification, createdBy: r.created_by, demo: !!r.demo,
     version: r.version, createdAt: r.created_at };
 }
-export async function createMission(db, orgId, actor, data, idempotencyKey) {
+export async function createMission(db, orgId, actor, data, idempotencyKey, trusted = false) {
   const org = await requireOrg(db, orgId);
   if (org.emergencyStop) throw new Error('emergency stop active: new missions blocked');
+  const mcount = (await first(db, 'SELECT COUNT(*) c FROM missions WHERE org_id=?', orgId)).c;
+  if (mcount >= EDITIONS[org.edition].missions) throw new Error('mission limit reached for edition ' + org.edition);
   if (idempotencyKey) {
     const prev = await first(db, 'SELECT resource_id FROM idempotency_keys WHERE org_id=? AND operation=? AND key=?', orgId, 'mission.create', idempotencyKey);
     if (prev) return getMission(db, orgId, prev.resource_id);
@@ -223,16 +235,20 @@ export async function createMission(db, orgId, actor, data, idempotencyKey) {
   const m = { id: id('mis'), orgId, title: cleanStr(data.title,120), description: cleanStr(data.description,1000),
     capabilities: caps, budgetMinor: Math.round((Number(data.budget) || 0) * 100), currency: 'SIM-USD',
     deadline: data.deadline ? (Number.isNaN(Date.parse(data.deadline)) ? (() => { throw new Error('deadline must be a valid ISO date'); })() : new Date(data.deadline).toISOString()) : null, status: 'draft', assignedAgentId: data.assignedAgentId || null,
-    createdBy: actor, demo: !!data.demo, version: 1, createdAt: now() };
+    createdBy: actor, demo: trusted && !!data.demo, version: 1, createdAt: now() };
   const stmts = [db.prepare(`INSERT INTO missions(id,org_id,title,description,capabilities_json,budget_minor,currency,deadline,status,assigned_agent_id,created_by,demo,created_at,updated_at)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-    .bind(m.id, orgId, m.title, m.description, JSON.stringify(caps), m.budgetMinor, 'SIM-USD', m.deadline, 'draft', m.assignedAgentId, actor, m.demo ? 1 : 0, m.createdAt, m.createdAt),
-    db.prepare('INSERT INTO mission_events(id,org_id,mission_id,from_status,to_status,actor_user_id,created_at) VALUES(?,?,?,?,?,?,?)')
-      .bind(id('mev'), orgId, m.id, null, 'draft', actor, m.createdAt)];
-  if (m.assignedAgentId) stmts.push(db.prepare('INSERT INTO mission_assignments(id,org_id,mission_id,agent_id,created_at) VALUES(?,?,?,?,?)').bind(id('asn'), orgId, m.id, m.assignedAgentId, m.createdAt));
-  if (idempotencyKey) stmts.push(db.prepare('INSERT INTO idempotency_keys(org_id,key,operation,resource_id,created_at) VALUES(?,?,?,?,?)').bind(orgId, idempotencyKey, 'mission.create', m.id, now()));
-  stmts.push(auditStmt(db, orgId, actor, 'mission.created', m.title));
-  await db.batch(stmts);
+      SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM organizations WHERE id=? AND emergency_stop=0)`)
+    .bind(m.id, orgId, m.title, m.description, JSON.stringify(caps), m.budgetMinor, 'SIM-USD', m.deadline, 'draft', m.assignedAgentId, actor, m.demo ? 1 : 0, m.createdAt, m.createdAt, orgId),
+    db.prepare(`INSERT INTO mission_events(id,org_id,mission_id,from_status,to_status,actor_user_id,created_at)
+      SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM missions WHERE org_id=? AND id=?)`)
+      .bind(id('mev'), orgId, m.id, null, 'draft', actor, m.createdAt, orgId, m.id)];
+  if (m.assignedAgentId) stmts.push(db.prepare(`INSERT INTO mission_assignments(id,org_id,mission_id,agent_id,created_at) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM missions WHERE org_id=? AND id=?)`).bind(id('asn'), orgId, m.id, m.assignedAgentId, m.createdAt, orgId, m.id));
+  if (idempotencyKey) stmts.push(db.prepare(`INSERT INTO idempotency_keys(org_id,key,operation,resource_id,created_at) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM missions WHERE org_id=? AND id=?)`).bind(orgId, idempotencyKey, 'mission.create', m.id, now(), orgId, m.id));
+  stmts.push(db.prepare(`INSERT INTO audit_records(id,org_id,actor_user_id,action,detail,created_at)
+    SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM missions WHERE org_id=? AND id=?)`)
+    .bind(id('aud'), orgId, actor, 'mission.created', m.title, now(), orgId, m.id));
+  const cres = await db.batch(stmts);
+  if (!changes(cres[0])) throw new Error('emergency stop active: new missions blocked');
   return { ...m, budget: m.budgetMinor / 100, history: [{ status: 'draft', at: m.createdAt, by: actor }] };
 }
 export async function getMission(db, orgId, missionId) {
@@ -269,8 +285,9 @@ export async function transitionMission(db, orgId, actor, missionId, to, note = 
   const guard = 'WHERE EXISTS(SELECT 1 FROM missions WHERE org_id=? AND id=? AND version=? AND status=? AND last_transition_id=?)';
   const g = [orgId, missionId, expected + 1, to, transitionId];
   const stmts = [
-    db.prepare('UPDATE missions SET status=?, version=version+1, last_transition_id=?, updated_at=? WHERE org_id=? AND id=? AND status=? AND version=?')
-      .bind(to, transitionId, now(), orgId, missionId, r.status, expected),
+    db.prepare(`UPDATE missions SET status=?, version=version+1, last_transition_id=?, updated_at=? WHERE org_id=? AND id=? AND status=? AND version=?
+        AND (? NOT IN ('running','settled') OR EXISTS(SELECT 1 FROM organizations WHERE id=? AND emergency_stop=0))`)
+      .bind(to, transitionId, now(), orgId, missionId, r.status, expected, to, orgId),
     db.prepare(`INSERT INTO mission_events(id,org_id,mission_id,from_status,to_status,actor_user_id,note,idempotency_key,created_at)
       SELECT ?,?,?,?,?,?,?,?,? ${guard}`)
       .bind(id('mev'), orgId, missionId, r.status, to, actor, note || '', opts.idempotencyKey || null, now(), ...g),
@@ -281,11 +298,11 @@ export async function transitionMission(db, orgId, actor, missionId, to, note = 
     const delta = to === 'approved' ? 5 : -3;
     stmts.push(db.prepare(`UPDATE agents SET ${to === 'approved' ? 'completed=completed+1' : 'failed=failed+1'},
         reputation=MIN(100,MAX(0,reputation+?)), version=version+1, last_activity_at=?, updated_at=?
-        WHERE org_id=? AND id=? AND EXISTS(SELECT 1 FROM missions WHERE org_id=? AND id=? AND version=? AND status=? AND last_transition_id=?)`)
-      .bind(delta, now(), now(), orgId, r.assigned_agent_id, ...g));
+        WHERE org_id=? AND id=? AND EXISTS(SELECT 1 FROM missions WHERE org_id=? AND id=? AND version=? AND status=? AND last_transition_id=?) AND NOT EXISTS(SELECT 1 FROM reputation_events WHERE org_id=? AND mission_id=? AND reason=?)`)
+      .bind(delta, now(), now(), orgId, r.assigned_agent_id, ...g, orgId, missionId, 'mission-' + to));
     stmts.push(db.prepare(`INSERT INTO reputation_events(id,org_id,agent_id,mission_id,delta,reason,created_at)
-        SELECT ?,?,?,?,?,?,? ${guard}`)
-      .bind(id('rep'), orgId, r.assigned_agent_id, missionId, delta, 'mission-' + to, now(), ...g));
+        SELECT ?,?,?,?,?,?,? ${guard} AND NOT EXISTS(SELECT 1 FROM reputation_events WHERE org_id=? AND mission_id=? AND reason=?)`)
+      .bind(id('rep'), orgId, r.assigned_agent_id, missionId, delta, 'mission-' + to, now(), ...g, orgId, missionId, 'mission-' + to));
   }
   let results;
   try { results = await db.batch(stmts); }
@@ -298,22 +315,27 @@ export async function transitionMission(db, orgId, actor, missionId, to, note = 
 
 export async function runSwarm(db, orgId, actor, missionId, idempotencyKey) {
   const org = await requireOrg(db, orgId);
-  if (org.emergencyStop) throw new Error('emergency stop active');
   const m = await getMission(db, orgId, missionId);
   if (!m) throw new Error('mission not found');
   if (idempotencyKey) {
     const prev = await first(db, 'SELECT * FROM workflow_executions WHERE org_id=? AND mission_id=? AND idempotency_key=?', orgId, missionId, idempotencyKey);
     if (prev) return workflowShape(prev);
   }
+  if (org.emergencyStop) throw new Error('emergency stop active');
+  if (['settled','cancelled','expired','rejected'].includes(m.status)) throw new Error('terminal mission cannot run swarm');
   const roles = ['planner', 'researcher', 'developer', 'auditor', 'verifier'];
   const steps = roles.map((role, i) => ({ role, status: 'done', output: `[${role}] deterministic local step ${i + 1} for "${m.title}": ${['plan drafted', 'requirements checked', 'deliverable assembled locally', 'policy scan passed', 'evidence hashed'][i]}`, at: now() }));
   const wf = { id: id('wfl'), orgId, missionId, mode: 'deterministic-local-simulation', label: 'SIMULATION - no external agent or model was called', steps, status: 'completed', createdBy: actor, createdAt: now() };
   try {
-    await db.batch([
-      db.prepare('INSERT INTO workflow_executions(id,org_id,mission_id,mode,label,steps_json,status,idempotency_key,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
-        .bind(wf.id, orgId, missionId, wf.mode, wf.label, JSON.stringify(steps), 'completed', idempotencyKey || null, actor, wf.createdAt),
-      auditStmt(db, orgId, actor, 'swarm.run', m.title),
+    const wres = await db.batch([
+      db.prepare(`INSERT INTO workflow_executions(id,org_id,mission_id,mode,label,steps_json,status,idempotency_key,created_by,created_at)
+        SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM organizations WHERE id=? AND emergency_stop=0)`)
+        .bind(wf.id, orgId, missionId, wf.mode, wf.label, JSON.stringify(steps), 'completed', idempotencyKey || null, actor, wf.createdAt, orgId),
+      db.prepare(`INSERT INTO audit_records(id,org_id,actor_user_id,action,detail,created_at)
+        SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM workflow_executions WHERE org_id=? AND id=?)`)
+        .bind(id('aud'), orgId, actor, 'swarm.run', m.title, now(), orgId, wf.id),
     ]);
+    if (!changes(wres[0])) throw new Error('emergency stop active');
   } catch (e) {
     if (idempotencyKey && /UNIQUE|constraint/i.test(e.message)) {
       const prev = await first(db, 'SELECT * FROM workflow_executions WHERE org_id=? AND mission_id=? AND idempotency_key=?', orgId, missionId, idempotencyKey);
@@ -343,12 +365,13 @@ export async function postJournal(db, orgId, actor, { missionId, kind = 'escrow-
   if (!Array.isArray(entries) || entries.length < 2) throw new Error('journal needs at least two entries');
   let debit = 0, credit = 0;
   for (const e of entries) {
-    const d = e.debitMinor | 0, c = e.creditMinor | 0;
+    const d = Number(e.debitMinor), c = Number(e.creditMinor); if(!Number.isSafeInteger(d)||!Number.isSafeInteger(c)||d>MAX_SIM_AMOUNT*100||c>MAX_SIM_AMOUNT*100) throw new Error('entry amount out of range');
     if (!((d > 0 && c === 0) || (c > 0 && d === 0))) throw new Error('each entry must be one-sided positive minor units');
     debit += d; credit += c;
   }
   if (debit !== credit || debit === 0) throw new Error(`unbalanced journal: debit ${debit} != credit ${credit}`);
-  if (missionId && !(await getMission(db, orgId, missionId))) throw new Error('mission not found in org');
+  if (missionId) { const mm = await getMission(db, orgId, missionId); if (!mm) throw new Error('mission not found in org');
+    if (kind === 'settlement' && ['cancelled','expired','rejected'].includes(mm.status)) throw new Error('terminal mission cannot settle'); }
   if (idempotencyKey) {
     const prev = await first(db, 'SELECT id FROM ledger_journals WHERE org_id=? AND idempotency_key=?', orgId, idempotencyKey);
     if (prev) return { tx: prev.id, simulation: true, idempotentReplay: true, note: 'Simulation only. No real funds moved.' };
@@ -357,15 +380,19 @@ export async function postJournal(db, orgId, actor, { missionId, kind = 'escrow-
       await first(db, "SELECT id FROM ledger_journals WHERE org_id=? AND mission_id=? AND kind='settlement'", orgId, missionId))
     throw new Error('duplicate settlement rejected');
   const journalId = id('simtx'), at = now();
-  const stmts = [db.prepare('INSERT INTO ledger_journals(id,org_id,mission_id,kind,memo,idempotency_key,created_by,created_at) VALUES(?,?,?,?,?,?,?,?)')
-    .bind(journalId, orgId, missionId || null, kind, memo, idempotencyKey || null, actor, at)];
+  const stmts = [db.prepare(`INSERT INTO ledger_journals(id,org_id,mission_id,kind,memo,idempotency_key,created_by,created_at)
+    SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM organizations WHERE id=? AND emergency_stop=0)`)
+    .bind(journalId, orgId, missionId || null, kind, memo, idempotencyKey || null, actor, at, orgId)];
   for (const e of entries) {
     const accId = await ensureAccount(db, orgId, e.account);
-    stmts.push(db.prepare('INSERT INTO ledger_entries(id,org_id,journal_id,account_id,debit_minor,credit_minor,created_at) VALUES(?,?,?,?,?,?,?)')
-      .bind(id('led'), orgId, journalId, accId, e.debitMinor | 0, e.creditMinor | 0, at));
+    stmts.push(db.prepare(`INSERT INTO ledger_entries(id,org_id,journal_id,account_id,debit_minor,credit_minor,created_at)
+      SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM ledger_journals WHERE org_id=? AND id=?)`)
+      .bind(id('led'), orgId, journalId, accId, Number(e.debitMinor), Number(e.creditMinor), at, orgId, journalId));
   }
-  stmts.push(auditStmt(db, orgId, actor, 'ledger.sim-entry', journalId));
-  try { await db.batch(stmts); }
+  stmts.push(db.prepare(`INSERT INTO audit_records(id,org_id,actor_user_id,action,detail,created_at)
+    SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM ledger_journals WHERE org_id=? AND id=?)`)
+    .bind(id('aud'), orgId, actor, 'ledger.sim-entry', journalId, now(), orgId, journalId));
+  try { const lres = await db.batch(stmts); if (!changes(lres[0])) throw new Error('emergency stop active: payment authorization blocked'); }
   catch (e) {
     if (/UNIQUE|constraint/i.test(e.message)) {
       if (kind === 'settlement') throw new Error('duplicate settlement rejected');
@@ -402,8 +429,10 @@ export async function listLedger(db, orgId) {
 
 export async function verifyEvidenceChain(db, orgId) {
   const rows = await all(db, 'SELECT * FROM evidence_records WHERE org_id=? ORDER BY seq', orgId);
-  let prev = 'GENESIS';
+  let prev = 'GENESIS', expectSeq = 1;
   for (const e of rows) {
+    if (e.seq !== expectSeq) return { ok: false, at: e.id, reason: 'sequence gap: expected ' + expectSeq + ' got ' + e.seq };
+    expectSeq++;
     if (e.prev_hash !== prev) return { ok: false, at: e.id, reason: 'prev_hash mismatch' };
     const body = JSON.stringify({ orgId, actor: e.actor_user_id, type: e.type, payload: JSON.parse(e.payload_json), prevHash: e.prev_hash, at: e.created_at });
     if (await hash(body) !== e.hash) return { ok: false, at: e.id, reason: 'hash mismatch (tampered or migrated legacy record)' };
@@ -483,21 +512,27 @@ export async function stats(db, orgId) {
 
 export async function seedDemoNormalized(db) {
   const existing = await first(db, 'SELECT id FROM organizations WHERE demo=1 LIMIT 1');
-  if (existing) return null;
-  const { user, org } = await register(db, { name: 'Demo Operator', email: 'demo@aethermind.local', password: 'demo-password-123', orgName: 'DEMO Universe (labelled demo data)' });
+  if (existing) { // shared public demo is read-only: downgrade demo operator, revoke its keys/invites
+    const du = await first(db, "SELECT id FROM users WHERE email='demo@aethermind.local'");
+    if (du) { await run(db, "UPDATE memberships SET role='viewer' WHERE org_id=? AND user_id=?", existing.id, du.id);
+      await run(db, 'UPDATE api_keys SET revoked_at=? WHERE org_id=? AND created_by=? AND revoked_at IS NULL', now(), existing.id, du.id);
+      await run(db, "UPDATE org_invites SET status='revoked' WHERE org_id=? AND invited_by=? AND status='pending'", existing.id, du.id); }
+    return null; }
+  let user, org; try { ({ user, org } = await register(db, { name: 'Demo Operator', email: 'demo@aethermind.local', password: 'demo-password-123', orgName: 'DEMO Universe (labelled demo data)' })); } catch (e) { if (/registration failed|UNIQUE|constraint/i.test(e.message)) return null; throw e; }
   await run(db, "UPDATE organizations SET demo=1, edition='business', version=version+1 WHERE id=?", org.id);
   org.demo = true; org.edition = 'business';
   const defs = [['Planner Prime', 'planning,orchestration', 'planner'], ['Research Relay', 'research,analysis', 'researcher'], ['Builder Node', 'development,testing', 'developer'], ['Sentinel Audit', 'security,audit', 'auditor'], ['Verifier Core', 'verification,proof', 'verifier'], ['Data Cartographer', 'data,analytics', 'analyst']];
   const agents = [];
   for (const [i, [name, caps, cat]] of defs.entries()) {
-    const a = await createAgent(db, org.id, user.id, { name, capabilities: caps, category: cat, description: 'DEMO agent for product evaluation. Not a real external agent.', verification: 'verified', status: i % 2 ? 'active' : 'available', demo: true });
+    const a = await createAgent(db, org.id, user.id, { name, capabilities: caps, category: cat, description: 'DEMO agent for product evaluation. Not a real external agent.', verification: 'verified', status: i % 2 ? 'active' : 'available', demo: true }, undefined, true);
     await run(db, 'UPDATE agents SET reputation=? WHERE org_id=? AND id=?', 60 + i * 5, org.id, a.id);
     agents.push(a);
   }
-  const m = await createMission(db, org.id, user.id, { title: 'DEMO: verify a sample deliverable', description: 'Demo mission showing lifecycle, swarm simulation and proof vault.', capabilities: 'verification', budget: 250, assignedAgentId: agents[4].id, demo: true });
+  const m = await createMission(db, org.id, user.id, { title: 'DEMO: verify a sample deliverable', description: 'Demo mission showing lifecycle, swarm simulation and proof vault.', capabilities: 'verification', budget: 250, assignedAgentId: agents[4].id, demo: true }, undefined, true);
   for (const to of ['published', 'matched', 'accepted', 'running']) await transitionMission(db, org.id, user.id, m.id, to);
   await runSwarm(db, org.id, user.id, m.id);
   await ledgerEntry(db, org.id, user.id, { missionId: m.id, amount: 250, memo: 'DEMO escrow simulation' });
   await securityScan(db, org.id);
+  await run(db, "UPDATE memberships SET role='viewer' WHERE org_id=? AND user_id=?", org.id, user.id);
   return { user, org };
 }

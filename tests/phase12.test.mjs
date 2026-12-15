@@ -293,8 +293,12 @@ test('worker handler normalized mode: full flow + cross-tenant 403', async () =>
   const eve = await call('/api/login', { method: 'POST', body: { email: 'eve@p12.local', password: 'password-123' } });
   const denied = await call('/api/agents?orgId=' + orgId, { token: eve.body.token });
   assert.equal(denied.status, 403);
-  // idempotent agent create through handler
-  const c1 = await call('/api/agents', { method: 'POST', token: demo.body.token, idem: 'handler-k1', body: { orgId, name: 'Handler Agent' } });
-  const c2 = await call('/api/agents', { method: 'POST', token: demo.body.token, idem: 'handler-k1', body: { orgId, name: 'Handler Agent' } });
+  // public demo is read-only
+  const demoWrite = await call('/api/agents', { method: 'POST', token: demo.body.token, body: { orgId, name: 'Nope' } });
+  assert.equal(demoWrite.status, 403);
+  // idempotent agent create through handler (own org)
+  const eveOrg = (await call('/api/me', { token: eve.body.token })).body.orgs[0].id;
+  const c1 = await call('/api/agents', { method: 'POST', token: eve.body.token, idem: 'handler-k1', body: { orgId: eveOrg, name: 'Handler Agent' } });
+  const c2 = await call('/api/agents', { method: 'POST', token: eve.body.token, idem: 'handler-k1', body: { orgId: eveOrg, name: 'Handler Agent' } });
   assert.equal(c1.body.agent.id, c2.body.agent.id);
 });

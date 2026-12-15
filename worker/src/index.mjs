@@ -1,6 +1,6 @@
 import * as core from './core.mjs';
 import * as repo from './db.mjs';
-import { SCHEMA_0001, SCHEMA_0002 } from './schema-sql.mjs';
+import { SCHEMA_0001, SCHEMA_0002, SCHEMA_0003 } from './schema-sql.mjs';
 import * as up from './upgrade.mjs';
 import { SEC_HEADERS, withSecurityHeaders, checkRate, csrfCheck } from './security.mjs';
 
@@ -74,7 +74,7 @@ async function dispatchUpgrade(req, db, url, p, b, user, orgId, role, idem) {
   const seg = p.split('/').filter(Boolean); // ['api', ...]
   const write = req.method !== 'GET';
   const needWrite = () => { if (write && !up.WRITE_ROLES.includes(role)) throw new Error('insufficient role: read-only role cannot write'); };
-  const needAdmin = () => { if (!up.ADMIN_ROLES.includes(role)) throw new Error('owner/admin only'); };
+  const needAdmin = () => { if (user.apiKey || !up.ADMIN_ROLES.includes(role)) throw new Error('owner/admin only'); };
   const notFound = what => json({ error: what + ' not found in org' }, 404);
   // Agents
   if (seg[1] === 'agents' && seg[2]) {
@@ -181,11 +181,16 @@ async function dispatchUpgrade(req, db, url, p, b, user, orgId, role, idem) {
   return null;
 }
 
+const _initDone = new WeakSet();
 async function handleNormalized(req, env, url, p, b) {
   const db = env.aethermind_db;
-  await repo.applyMigration(db, '0001_normalized_schema', SCHEMA_0001);
-  await repo.applyMigration(db, '0002_backend_upgrade', SCHEMA_0002);
-  await repo.seedDemoNormalized(db);
+  if (!_initDone.has(db)) {
+    await repo.applyMigration(db, '0001_normalized_schema', SCHEMA_0001);
+    await repo.applyMigration(db, '0002_backend_upgrade', SCHEMA_0002);
+    await repo.applyMigration(db, '0003_refund_claims', SCHEMA_0003);
+    await repo.seedDemoNormalized(db);
+    _initDone.add(db);
+  }
   if (p === '/api/register' && req.method === 'POST') return json(await repo.register(db, b), 201);
   if (p === '/api/login' && req.method === 'POST') return json(await repo.login(db, b.email, b.password));
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
@@ -230,14 +235,16 @@ async function handleNormalized(req, env, url, p, b) {
   if (user.apiKey) {
     const need = req.method === 'GET' ? 'read' : 'write';
     if (!user.scopes.includes(need)) return json({ error: 'api key scope denied: requires ' + need }, 403);
-    if (['/api/api-keys', '/api/org/invites', '/api/subscription', '/api/licenses/activate'].some(x => p.startsWith(x)) && req.method !== 'GET')
-      return json({ error: 'api keys cannot manage keys, invites, subscriptions or licenses' }, 403);
+    if (['/api/api-keys', '/api/org/invites', '/api/org/members', '/api/subscription', '/api/licenses', '/api/settings', '/api/org', '/api/whitelabel', '/api/emergency-stop'].some(x => p === x || p.startsWith(x + '/')))
+      return json({ error: 'api keys cannot access admin surfaces' }, 403);
   }
   const role = orgId ? await repo.roleOf(db, user.id, orgId) : null;
   if (!orgId || !role) return json({ error: 'tenant access denied' }, 403);
   const org = await repo.getOrg(db, orgId);
   if (org && org.status === 'suspended') return json({ error: 'organization suspended by platform admin' }, 403);
   const idem = req.headers.get('idempotency-key') || b.idempotencyKey || undefined;
+  if (req.method !== 'GET' && !user.apiKey && !up.WRITE_ROLES.includes(role))
+    return json({ error: 'insufficient role: read-only role cannot write' }, 403);
   const upgraded = await dispatchUpgrade(req, db, url, p, b, user, orgId, role, idem);
   if (upgraded) return upgraded;
   if (p === '/api/stats') return json({ org, stats: await repo.stats(db, orgId), ledger: await repo.ledgerBalance(db, orgId), evidenceChain: await repo.verifyEvidenceChain(db, orgId) });
@@ -285,6 +292,8 @@ export default {
       }
       if (env.AETHERMIND_DATA_MODE === 'normalized') return await handleNormalized(req, env, url, p, b);
       if (isUpgradeRoute(p)) return json({ error: 'this API requires normalized data mode (AETHERMIND_DATA_MODE=normalized)' }, 501);
+      // Legacy entity-store mode is read-only: whole-store rewrite loses concurrent writes.
+      if (req.method !== 'GET' && p !== '/api/login') return json({ error: 'legacy data mode is read-only; enable normalized mode for writes' }, 501);
       const store = await loadStore(db);
       if (p === '/api/register' && req.method === 'POST') { const r = await core.register(store, b); await saveStore(db, store); return json(r, 201); }
       if (p === '/api/login' && req.method === 'POST') { const r = await core.login(store, b.email, b.password); await saveStore(db, store); return json(r); }
@@ -300,6 +309,7 @@ export default {
         return json({ user: { id: user.id, name: user.name, email: user.email }, orgs, emergencyStop: false });
       }
       if (!orgId || !core.canAccess(store, user.id, orgId)) return json({ error: 'tenant access denied' }, 403);
+      if (req.method !== 'GET' && !['org-owner','admin','operator','developer'].includes(core.roleOf(store, user.id, orgId))) return json({ error: 'insufficient role: read-only role cannot write' }, 403);
       const org = store.orgs.find(o => o.id === orgId);
       const save = () => saveStore(db, store);
       if (p === '/api/stats') return json({ org, stats: core.stats(store, orgId), ledger: core.ledgerBalance(store, orgId), evidenceChain: core.verifyEvidenceChain(store, orgId) });
