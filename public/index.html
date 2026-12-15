@@ -141,7 +141,7 @@ body.no-motion .reveal{opacity:1;transform:none}
 </div>
 <header><div class="logo">AETHER<span>MIND</span> NEXUS</div><span class="pill">STAGING</span><span class="pill demo">DEMO DATA LABELLED</span>
 <nav id="mainNav" aria-label="Primary">
-<a href="#nexus">Nexus</a><a href="#onboarding">Onboarding</a><a href="#universeSec">Universe</a><a href="#agents">Agents</a><a href="#marketplace">Marketplace</a><a href="#missions">Missions</a><a href="#workflow">Workflow</a><a href="#negotiation">Negotiation</a><a href="#alliances">Alliances</a><a href="#dna">DNA</a><a href="#trust">Trust</a><a href="#reputation">Reputation</a><a href="#proof">Proof</a><a href="#economy">Economy</a><a href="#ledger">Ledger</a><a href="#security">Security</a><a href="#governance">Governance</a><a href="#org">Organization</a><a href="#analytics">Analytics</a><a href="#developer">Developer</a><a href="#license">License</a><a href="#admin">Admin</a><a href="#settings">Settings</a><a href="#sale">Sale</a>
+<a href="#nexus">Nexus</a><a href="#onboarding">Onboarding</a><a href="#universeSec">Universe</a><a href="#agents">Agents</a><a href="#marketplace">Marketplace</a><a href="#missions">Missions</a><a href="#workflow">Workflow</a><a href="#negotiation">Negotiation</a><a href="#alliances">Alliances</a><a href="#dna">DNA</a><a href="#trust">Trust</a><a href="#reputation">Reputation</a><a href="#proof">Proof</a><a href="#economy">Economy</a><a href="#ledger">Ledger</a><a href="#security">Security</a><a href="#governance">Governance</a><a href="#org">Organization</a><a href="#analytics">Analytics</a><a href="#developer">Developer</a><a href="#license">License</a><a href="#admin">Admin</a><a href="#settings">Settings</a><a href="#integrations">Integrations</a><a href="#sale">Sale</a>
 </nav>
 <span id="who" class="small"></span><button class="btn2 small" onclick="logout()">Sign out</button></header>
 <main id="main">
@@ -472,6 +472,22 @@ body.no-motion .reveal{opacity:1;transform:none}
 <button class="btn2 small" onclick="syncOptional('settings',true)">Sync settings</button></div>
 <p class="small" id="setMsg" role="status"></p></div></div></section>
 
+<section id="integrations" class="reveal env-security"><div class="modHead"><span class="idx">27</span><h2>Integration Gateway</h2><p>External agent protocols: A2A, MCP, OpenAPI, signed webhook. Persisted records only. Fixture agents are labelled and are not live connections. Identity is unverified until the endpoint ownership challenge passes.</p><button class="btn2 small" onclick="loadIntegrations(true)">Sync integrations</button></div>
+<div class="grid">
+<div class="card"><h3>Register external agent</h3>
+<label for="ixName">Name</label><input id="ixName" placeholder="External agent name">
+<label for="ixProtocol">Protocol</label><select id="ixProtocol"><option value="a2a">A2A 1.0</option><option value="mcp">MCP 2026-07-28</option><option value="openapi">OpenAPI 3.1</option><option value="webhook">Signed webhook 1.0</option></select>
+<label for="ixEndpoint">HTTPS endpoint</label><input id="ixEndpoint" placeholder="https://agent.example.com/a2a">
+<label for="ixDiscovery">Discovery URL (optional)</label><input id="ixDiscovery" placeholder="https://agent.example.com/.well-known/agent-card.json">
+<label for="ixCaps">Capabilities (comma separated)</label><input id="ixCaps" placeholder="research, summarize">
+<div class="row"><button class="btn2" onclick="registerIntegration()">Register</button></div>
+<p class="small">Raw secrets are never accepted here. Credential references are configured by an admin through environment secrets.</p>
+<p class="small" id="ixMsg" role="status"></p></div>
+<div class="card span2"><h3>Connected agents</h3><div id="ixOut"><div class="state">Sign in, then sync integrations. Empty means no external agents registered.</div></div>
+<h3 style="margin-top:20px">Negotiation counts</h3><div id="ixCounts" class="mut">Loads after sync.</div>
+<h3 style="margin-top:20px">Recent integration events</h3><div id="ixEvents" class="mut">Loads after sync.</div></div>
+</div></section>
+
 <section id="sale" class="reveal env-economy"><div class="modHead"><span class="idx">26</span><h2>Commercial Inquiry</h2><p>Make an offer. Staging product, $0 revenue, no claimed users.</p></div>
 <div class="grid">
 <div class="card span2"><h3>AETHERMIND NEXUS for sale — make an offer</h3>
@@ -681,7 +697,7 @@ async function loadAll(announce){
   renderDerived();renderOnboarding();renderOrg();renderReputation();renderDna();renderAudit();renderAdminState();renderLocalViews();
   publishState();
   if(window.__syncedOrg!==orgId){window.__syncedOrg=orgId;
-   ['negotiations','alliances','subscriptions','org','analytics'].forEach(k=>syncOptional(k,false));loadMembers(false)}
+   ['negotiations','alliances','subscriptions','org','analytics'].forEach(k=>syncOptional(k,false));loadMembers(false);loadIntegrations(false)}
   if(announce)toast('Workspace data loaded');
  }catch(e){toast(e.message);$('orgNote').textContent='Load error: '+e.message}
 }
@@ -1383,6 +1399,49 @@ function renderSceneModelSummary(){
 function downloadSceneModel(){
  if(!window.__AETHERMIND_3D_STATE__)return toast('3D model not built yet');
  downloadJson('aethermind-3d-state-model.json',window.__AETHERMIND_3D_STATE__);toast('3D state model downloaded');
+}
+
+/* ---------- Phase 15 integration gateway ---------- */
+let integrationsData=null;
+async function loadIntegrations(announce){
+ const out=$('ixOut');if(!out)return;
+ if(!token||!orgId){out.innerHTML='<div class="state">Sign in to load integration records.</div>';return}
+ try{
+  integrationsData=await api('/api/integrations'+q());
+  renderIntegrations();
+  if(announce)toast('Integrations synced from server');
+ }catch(e){out.innerHTML='<div class="state">Integrations unavailable: '+esc(e.message)+'. No connection status is invented.</div>'}
+}
+function renderIntegrations(){
+ const d=integrationsData;if(!d)return;
+ const agents=arr(d.agents);
+ $('ixOut').innerHTML=agents.length?agents.map(a=>'<div class="card" style="margin:0 0 12px"><h3>'+esc(a.name)+' '+(a.fixture?'<span class="tag local">TEST FIXTURE</span>':'<span class="tag ok">SERVER RECORD</span>')+'</h3>'
+  +'<p class="mut small mono">'+esc(a.protocol)+' '+esc(a.protocolVersion)+' · '+esc(a.endpointUrl)+'</p>'
+  +'<p class="small">Identity: <b>'+esc(a.identityStatus)+'</b> · Health: <b>'+esc(a.healthStatus)+'</b> · Reputation '+esc(a.reputation)+' · Completed '+esc(a.completed)+' · Failed '+esc(a.failed)+'</p>'
+  +'<p class="small mut">Capabilities: '+esc(arr(a.capabilities).map(c=>c.name).join(', ')||'none recorded')+(a.lastError?' · Last error: '+esc(a.lastError):'')+'</p>'
+  +'<div class="row"><button class="btn2 small" onclick="integrationAction(\''+escAttr(a.id)+'\',\'discover\')">Discover</button>'
+  +'<button class="btn2 small" onclick="integrationAction(\''+escAttr(a.id)+'\',\'verify\')">Verify identity</button>'
+  +'<button class="btn2 small" onclick="integrationAction(\''+escAttr(a.id)+'\',\'revoke\')">Revoke</button></div></div>').join('')
+  :'<div class="state">No external agents registered in this workspace.</div>';
+ const counts=d.negotiationCounts||{};
+ $('ixCounts').textContent=Object.keys(counts).length?Object.entries(counts).map(([k,v])=>k+': '+v).join(' · '):'No external negotiations yet.';
+ $('ixEvents').innerHTML=arr(d.recentEvents).length?arr(d.recentEvents).map(e=>'<div class="small mono">'+esc(fmtDate(e.at))+' · '+esc(e.event)+'</div>').join(''):'No integration events yet.';
+}
+async function registerIntegration(){
+ const msg=$('ixMsg');
+ try{
+  const caps=$('ixCaps').value.split(',').map(x=>x.trim()).filter(Boolean).map(name=>({name}));
+  const versions={a2a:'1.0',mcp:'2026-07-28',openapi:'3.1',webhook:'1.0'};
+  const r=await api('/api/integrations/agents'+q(),{method:'POST',body:{name:$('ixName').value,protocol:$('ixProtocol').value,
+   protocolVersion:versions[$('ixProtocol').value],endpointUrl:$('ixEndpoint').value,discoveryUrl:$('ixDiscovery').value||undefined,capabilities:caps}});
+  msg.innerHTML='<span class="tag ok">REGISTERED UNVERIFIED</span> Publish challenge <span class="mono">'+esc(r.verificationChallenge)+'</span> as aethermindChallenge in the discovery document, then Verify identity.';
+  await loadIntegrations(false);
+ }catch(e){msg.innerHTML='<span class="tag bad">ERROR</span> '+esc(e.message)}
+}
+async function integrationAction(id,action){
+ try{await api('/api/integrations/agents/'+encodeURIComponent(id)+'/'+action+q(),{method:'POST',body:{}});
+  toast('Integration '+action+' done');await loadIntegrations(false);
+ }catch(e){toast(e.message);await loadIntegrations(false)}
 }
 function renderLocalViews(){renderWfSteps();renderNegotiations();renderAlliances();renderGovernance()}
 window.resetCam=window.resetCam||function(){};

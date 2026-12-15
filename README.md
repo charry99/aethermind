@@ -126,3 +126,26 @@ screenshots/live-phase14-*.png (identical deployed assets locally, API routed li
 Reports: docs/PHASE_14_ARCHITECTURE.md, docs/PHASE_14_SCALABILITY_REPORT.md,
 docs/PHASE_14_OPERATIONS.md. Verdict PASS WITH FINDINGS, staging only, not
 production-ready.
+
+## Phase 15 agent protocols (DEPLOYED to staging 2026-12-15)
+85/85 tests. A2A/MCP/OpenAPI/webhook integration gateway, identity challenge,
+capability exchange, negotiation lifecycle, SSRF/DNS/replay protections,
+dashboard section 27 with TEST FIXTURE labels. Worker version
+42e4d305-f370-476c-94e8-57d874e48ca4. Migration 0005 applied to live D1
+(external_agents/external_negotiations/external_events/external_replay_nonces
+verified). Fresh pre-deploy D1 backup backups/aethermind-db-20261215T073316Z.sql (SHA-256
+0f7c0d60280abc9ccd0f48bb2983668456aaf00f9b5737b18733657e4d1d0476, drill PASS
+714 rows, FK violations 0; contains password hashes, treat as secret, never
+commit). Rollback: redeploy previous Worker bf93acf3 or restore that backup
+(0005 additive, rollback file db/migrations/0005_rollback.sql). Live verified:
+health normalized simulation-only, CSP/HSTS/X-Frame-Options DENY, integrations
+dashboard 200, fixture agent registered unverified + labelled, private endpoint
+400, cross-tenant 404 (invisible), unauth 401, CSRF 403, negotiation
+DISCOVERED->PROPOSED, emergency stop blocks accept + mission (400) then
+releases, fresh org agent + mission draft->settled, console errors none,
+overflow 0 desktop/mobile. Screenshots screenshots/live-phase15-*.png (identical
+deployed assets locally, API routed live). No live external agent tested;
+compatibility is fixture-only, no live integration claim. Reports:
+docs/PHASE_15_AGENT_PROTOCOLS.md, docs/PHASE_15_INTEGRATION_SECURITY.md,
+docs/PHASE_15_COMPATIBILITY.md. Verdict PASS WITH FINDINGS, staging only, not
+production-ready.

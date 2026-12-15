@@ -1,6 +1,7 @@
 import * as core from './core.mjs';
 import * as repo from './db.mjs';
-import { SCHEMA_0001, SCHEMA_0002, SCHEMA_0003, SCHEMA_0004 } from './schema-sql.mjs';
+import { SCHEMA_0001, SCHEMA_0002, SCHEMA_0003, SCHEMA_0004, SCHEMA_0005 } from './schema-sql.mjs';
+import * as integrations from './integrations.mjs';
 import * as jobs from './jobs.mjs';
 import { correlationId, observe, metricsSnapshot } from './observability.mjs';
 import * as up from './upgrade.mjs';
@@ -16,7 +17,8 @@ const ROUTES = { '/api/health':['GET'], '/api/register':['POST'], '/api/login':[
   '/api/admin/overview':['GET'], '/api/admin/orgs':['GET'], '/api/admin/users':['GET'],
   '/api/health/live':['GET'], '/api/health/ready':['GET'], '/api/ops/metrics':['GET'],
   '/api/jobs':['GET','POST'], '/api/jobs/claim':['POST'], '/api/jobs/recover':['POST'],
-  '/api/org/export':['GET'], '/api/org/deletion-request':['POST'], '/api/org/deletion-cancel':['POST'] };
+  '/api/org/export':['GET'], '/api/org/deletion-request':['POST'], '/api/org/deletion-cancel':['POST'],
+  '/api/integrations':['GET'], '/api/integrations/agents':['GET','POST'], '/api/integrations/negotiations':['GET','POST'] };
 // Parameterized upgrade routes (normalized mode). Each: [regex, methods]
 const PARAM_ROUTES = [
   [/^\/api\/agents\/[^/]+$/, ['GET','PATCH','PUT']],
@@ -39,9 +41,13 @@ const PARAM_ROUTES = [
   [/^\/api\/licenses$/, ['GET','POST']],
   [/^\/api\/jobs\/[^/]+$/, ['GET']],
   [/^\/api\/jobs\/[^/]+\/(heartbeat|complete|fail|cancel)$/, ['POST']],
+  [/^\/api\/integrations\/agents\/[^/]+$/, ['GET']],
+  [/^\/api\/integrations\/agents\/[^/]+\/(discover|verify|revoke|webhook-callback)$/, ['POST']],
+  [/^\/api\/integrations\/negotiations\/[^/]+$/, ['GET']],
+  [/^\/api\/integrations\/negotiations\/[^/]+\/(transition|execute)$/, ['POST']],
 ];
 const paramRoute = p => PARAM_ROUTES.find(([re]) => re.test(p));
-const isUpgradeRoute = p => !!paramRoute(p) || ['/api/search','/api/usage','/api/entitlements','/api/subscription','/api/subscription/cancel','/api/licenses/activate','/api/api-keys','/api/settings','/api/settings/me','/api/org','/api/org/members','/api/org/invites','/api/org/invites/accept','/api/negotiations','/api/alliances','/api/evidence/report','/api/ledger/refund','/api/workflows/dependencies','/api/jobs','/api/jobs/claim','/api/jobs/recover','/api/org/export','/api/org/deletion-request','/api/org/deletion-cancel','/api/ops/metrics'].includes(p) || p.startsWith('/api/admin/');
+const isUpgradeRoute = p => !!paramRoute(p) || ['/api/search','/api/usage','/api/entitlements','/api/subscription','/api/subscription/cancel','/api/licenses/activate','/api/api-keys','/api/settings','/api/settings/me','/api/org','/api/org/members','/api/org/invites','/api/org/invites/accept','/api/negotiations','/api/alliances','/api/evidence/report','/api/ledger/refund','/api/workflows/dependencies','/api/jobs','/api/jobs/claim','/api/jobs/recover','/api/org/export','/api/org/deletion-request','/api/org/deletion-cancel','/api/ops/metrics','/api/integrations','/api/integrations/agents','/api/integrations/negotiations'].includes(p) || p.startsWith('/api/integrations/') || p.startsWith('/api/admin/');
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { ...SEC, 'Content-Type': 'application/json' } });
 const KINDS = ['users', 'orgs', 'memberships', 'agents', 'missions', 'workflows', 'evidence', 'ledger', 'security', 'licenses', 'audit'];
 
@@ -77,7 +83,7 @@ async function saveStore(db, store) {
 // Phase 12 normalized path + backend upgrade (migration 0002). Enabled only when
 // AETHERMIND_DATA_MODE=normalized. Default legacy mode keeps existing routes unchanged;
 // upgrade routes return 501 there (documented in docs/AUDIT-INITIAL.md).
-async function dispatchUpgrade(req, db, url, p, b, user, orgId, role, idem) {
+async function dispatchUpgrade(req, db, url, p, b, user, orgId, role, idem, env = {}) {
   const seg = p.split('/').filter(Boolean); // ['api', ...]
   const write = req.method !== 'GET';
   const needWrite = () => { if (write && !up.WRITE_ROLES.includes(role)) throw new Error('insufficient role: read-only role cannot write'); };
@@ -198,6 +204,27 @@ async function dispatchUpgrade(req, db, url, p, b, user, orgId, role, idem) {
     r.headers.set('Content-Disposition', 'attachment; filename="aethermind-org-export.json"'); return r; }
   if (p === '/api/org/deletion-request') return json(await up.requestOrgDeletion(db, orgId, user.id, b.confirmName));
   if (p === '/api/org/deletion-cancel') return json(await up.cancelOrgDeletion(db, orgId, user.id));
+  if (p === '/api/integrations') return json(await integrations.integrationDashboard(db, orgId));
+  if (seg[1] === 'integrations' && seg[2] === 'agents') {
+    if (!seg[3] && req.method === 'GET') return json(await integrations.listExternalAgents(db, orgId, { limit: url.searchParams.get('limit'), offset: url.searchParams.get('offset') }));
+    needAdmin();
+    if (!seg[3]) return json(await integrations.registerExternalAgent(db, orgId, user.id, b), 201);
+    const xid = decodeURIComponent(seg[3]);
+    if (!seg[4]) { const a = await integrations.getExternalAgent(db, orgId, xid); return a ? json({ agent: a }) : notFound('external agent'); }
+    if (seg[4] === 'discover') return json(await integrations.discoverExternalAgent(db, orgId, user.id, xid));
+    if (seg[4] === 'verify') return json(await integrations.verifyExternalAgent(db, orgId, user.id, xid));
+    if (seg[4] === 'revoke') return json(await integrations.revokeExternalAgent(db, orgId, user.id, xid));
+    if (seg[4] === 'webhook-callback') return json(await integrations.acceptWebhookCallback(db, orgId, xid, JSON.stringify(b.payload || {}), b.envelope || {}, env));
+  }
+  if (seg[1] === 'integrations' && seg[2] === 'negotiations') {
+    if (!seg[3] && req.method === 'GET') return json(await integrations.listNegotiations(db, orgId, { limit: url.searchParams.get('limit'), offset: url.searchParams.get('offset') }));
+    needWrite();
+    if (!seg[3]) { const r = await integrations.createNegotiation(db, orgId, user.id, b, idem); return json(r, r.idempotentReplay ? 200 : 201); }
+    const nid = decodeURIComponent(seg[3]);
+    if (!seg[4]) { const n = await integrations.getNegotiation(db, orgId, nid); return n ? json({ negotiation: n }) : notFound('negotiation'); }
+    if (seg[4] === 'transition') return json(await integrations.transitionNegotiation(db, orgId, user.id, nid, String(b.to || ''), b));
+    if (seg[4] === 'execute') return json(await integrations.executeNegotiation(db, orgId, user.id, nid, env));
+  }
   if (p === '/api/search') {
     const types = (url.searchParams.get('types') || '').split(',').map(s => s.trim()).filter(Boolean);
     return json({ results: await up.search(db, orgId, url.searchParams.get('q') || '', types.length ? types : undefined) });
@@ -213,6 +240,7 @@ async function handleNormalized(req, env, url, p, b) {
     await repo.applyMigration(db, '0002_backend_upgrade', SCHEMA_0002);
     await repo.applyMigration(db, '0003_refund_claims', SCHEMA_0003);
     await repo.applyMigration(db, '0004_scalability_jobs', SCHEMA_0004);
+    await repo.applyMigration(db, '0005_agent_integrations', SCHEMA_0005);
     await repo.seedDemoNormalized(db);
     _initDone.add(db);
   }
@@ -264,7 +292,7 @@ async function handleNormalized(req, env, url, p, b) {
   if (user.apiKey) {
     const need = req.method === 'GET' ? 'read' : 'write';
     if (!user.scopes.includes(need)) return json({ error: 'api key scope denied: requires ' + need }, 403);
-    if (['/api/api-keys', '/api/org/invites', '/api/org/members', '/api/subscription', '/api/licenses', '/api/settings', '/api/org', '/api/whitelabel', '/api/emergency-stop', '/api/org/export', '/api/org/deletion-request', '/api/org/deletion-cancel', '/api/ops'].some(x => p === x || p.startsWith(x + '/')))
+    if (['/api/api-keys', '/api/org/invites', '/api/org/members', '/api/subscription', '/api/licenses', '/api/settings', '/api/org', '/api/whitelabel', '/api/emergency-stop', '/api/org/export', '/api/org/deletion-request', '/api/org/deletion-cancel', '/api/ops', '/api/integrations'].some(x => p === x || p.startsWith(x + '/')))
       return json({ error: 'api keys cannot access admin surfaces' }, 403);
   }
   const role = orgId ? await repo.roleOf(db, user.id, orgId) : null;
@@ -274,7 +302,7 @@ async function handleNormalized(req, env, url, p, b) {
   const idem = req.headers.get('idempotency-key') || b.idempotencyKey || undefined;
   if (req.method !== 'GET' && !user.apiKey && !up.WRITE_ROLES.includes(role))
     return json({ error: 'insufficient role: read-only role cannot write' }, 403);
-  const upgraded = await dispatchUpgrade(req, db, url, p, b, user, orgId, role, idem);
+  const upgraded = await dispatchUpgrade(req, db, url, p, b, user, orgId, role, idem, env);
   if (upgraded) return upgraded;
   if (p === '/api/stats') return json({ org, stats: await repo.stats(db, orgId), ledger: await repo.ledgerBalance(db, orgId), evidenceChain: await repo.verifyEvidenceChain(db, orgId) });
   if (p === '/api/agents' && req.method === 'GET') return json({ agents: await repo.searchAgents(db, orgId, url.searchParams.get('q') || '', url.searchParams.get('cap') || '', { limit: url.searchParams.get('limit'), offset: url.searchParams.get('offset') }) });
