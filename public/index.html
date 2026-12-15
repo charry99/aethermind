@@ -80,7 +80,7 @@
 <p><button class="btn2" data-action="resetPassword">Reset password</button></p>
 <label for="verifyToken">Email verification token</label><input id="verifyToken" autocomplete="off">
 <p><button class="btn2" data-action="verifyEmailToken">Verify email</button></p>
-<p class="small" id="recoveryMsg" role="status">Email is sent only when a provider is configured; otherwise requests are recorded in the server outbox as not sent.</p></div>
+<p class="small" id="recoveryMsg" role="status">Email links open this card with the token prefilled. Email is sent only when a provider is configured; otherwise requests stay in the server outbox as queued, not sent, and delivery/bounce status appears in Account Security after sign-in.</p></div>
 </div></section>
 
 <section id="intelligence" class="reveal"><div class="modHead"><span class="idx">03</span><h2>Intelligence Command</h2><p id="orgNote">Sign in to load real workspace metrics.</p>
@@ -338,7 +338,13 @@
 <div class="grid"><div class="card span2"><h3>Audit trail</h3>
 <div class="toolbar"><div class="grow"><label for="auditSearch">Search audit</label><input id="auditSearch" data-input-action="renderAudit" placeholder="Action or detail…"></div></div>
 <div id="auditOut" class="mut">Audit events load after sign-in.</div></div>
-<div class="card"><h3>Platform state</h3><div id="adminState" class="mut">Loads after sign-in.</div><p class="small" id="adminSync"></p></div></div></section>
+<div class="card"><h3>Platform state</h3><div id="adminState" class="mut">Loads after sign-in.</div><p class="small" id="adminSync"></p></div>
+<div class="card spanAll"><h3>Observability · Ops dashboard</h3>
+<p class="small mut">Platform-admin only. Persisted request/error metrics, deep readiness, firing alerts, recorded synthetic checks and backup runs. No provider means alerts show not_configured, never sent. Uptime is the ok rate over recorded checks only.</p>
+<div class="row"><button class="btn2 small" data-action="loadOps" data-arg0="true">Sync ops dashboard</button>
+<button class="btn2 small" data-action="opsAction" data-arg0="synthetic">Run synthetic check</button>
+<button class="btn2 small" data-action="opsAction" data-arg0="evaluate">Evaluate alerts</button></div>
+<div id="opsOut"><div class="state">Sign in as platform admin, then sync. Empty means no ops data recorded yet.</div></div></div></div></section>
 
 <section id="settings" class="reveal"><div class="modHead"><span class="idx">25</span><h2>Settings · White-Label</h2><p>Brand configuration for licensed deployments, plus local display preferences.</p></div>
 <div class="grid">
@@ -379,7 +385,7 @@
 <div class="grid">
 <div class="card span2"><h3>AETHERMIND NEXUS for sale — make an offer</h3>
 <p class="mut">Price on request. Transfer only after cleared payment through escrow. Independent security audit and production hardening remain buyer gates. No sale or revenue guaranteed.</p>
-<div class="row"><a class="btn" href="https://t.me/alexagent987" target="_blank" rel="noopener">Make an offer on Telegram</a><a class="btn2" href="mailto:alexagent690@gmail.com">alexagent690@gmail.com</a></div>
+<div class="row"><a class="btn" href="/sale/">Open buyer sale page</a><a class="btn2" href="https://t.me/alexagent987" target="_blank" rel="noopener">Make an offer on Telegram</a><a class="btn2" href="mailto:alexagent690@gmail.com">alexagent690@gmail.com</a></div>
 <h3 style="margin-top:24px">What is included</h3>
 <ul class="mut"><li>Agent registry, missions, swarm simulation, proof vault, trust and reputation.</li>
 <li>Simulation ledger, security observatory, governance controls, licensing and white-label.</li>

@@ -5,6 +5,8 @@
 // outbox row labelled queued_no_provider is recorded and NO email is claimed sent.
 import { id, now, hash, hashPassword, verifyPassword, passwordNeedsRehash, DUMMY_HASH } from './core.mjs';
 import { cleanStr, validPassword } from './security.mjs';
+import { enqueueEmail, emailProviderConfigured, emailDeliveryStatus } from './email.mjs';
+export { emailProviderConfigured };
 
 const run = (db, sql, ...b) => db.prepare(sql).bind(...b).run();
 const all = async (db, sql, ...b) => (await db.prepare(sql).bind(...b).all()).results || [];
@@ -21,47 +23,17 @@ export async function hasAccountSchema(db) {
 }
 async function requireSchema(db) { if (!(await hasAccountSchema(db))) throw new Error('account security requires migration 0006'); }
 
-// ---------- email provider / outbox ----------
-export function emailProviderConfigured(env = {}) { return !!(env.RESEND_API_KEY && env.EMAIL_FROM); }
-export async function queueEmail(db, user, purpose, token, env = {}, opts = {}) {
-  const at = now(); const outId = id('eml');
-  const base = String(env.APP_BASE_URL || '').replace(/\/$/, '');
-  const label = purpose === 'password_reset' ? 'password reset' : 'email verification';
-  const link = base ? `\nOpen ${base}/#auth and enter this token: ${token}` : `\nEnter this token in AETHERMIND Account Security: ${token}`;
-  if (!emailProviderConfigured(env) && !opts.provider) {
-    await run(db, 'INSERT INTO email_outbox(id,user_id,recipient,purpose,provider,status,detail,created_at) VALUES(?,?,?,?,?,?,?,?)',
-      outId, user.id, user.email, purpose, 'none', 'queued_no_provider',
-      'No email provider configured; token hash only stored, email NOT sent. Re-request after configuring Resend.', at);
-    return { queued: true, sent: false, provider: 'none', status: 'queued_no_provider' };
-  }
-  const fetchImpl = opts.fetchImpl || fetch;
-  try {
-    const resp = opts.provider
-      ? await opts.provider({ to: user.email, purpose, token })
-      : await fetchImpl('https://api.resend.com/emails', { method: 'POST',
-          headers: { Authorization: 'Bearer ' + env.RESEND_API_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from: env.EMAIL_FROM, to: [user.email],
-            subject: 'AETHERMIND ' + label,
-            text: `Your AETHERMIND ${label} token expires soon and can be used once.${link}\nIf you did not request this, ignore this email.` }) });
-    const ok = opts.provider ? resp !== false : resp.ok;
-    if (!ok) throw new Error('provider rejected');
-    await run(db, 'INSERT INTO email_outbox(id,user_id,recipient,purpose,provider,status,detail,created_at,sent_at) VALUES(?,?,?,?,?,?,?,?,?)',
-      outId, user.id, user.email, purpose, opts.provider ? 'injected-test-provider' : 'resend', 'sent', '', at, now());
-    return { queued: true, sent: true, provider: opts.provider ? 'injected-test-provider' : 'resend', status: 'sent' };
-  } catch {
-    await run(db, 'INSERT INTO email_outbox(id,user_id,recipient,purpose,provider,status,detail,created_at) VALUES(?,?,?,?,?,?,?,?)',
-      outId, user.id, user.email, purpose, opts.provider ? 'injected-test-provider' : 'resend', 'failed', 'Provider send failed; no token stored.', at);
-    return { queued: true, sent: false, provider: 'resend', status: 'failed' };
-  }
-}
+// ---------- email provider / outbox (Phase 18: worker/src/email.mjs) ----------
+export const queueEmail = (db, user, purpose, token, env = {}, opts = {}) => enqueueEmail(db, user, purpose, token, env, opts);
 
 // ---------- single-use tokens ----------
 async function issueToken(db, userId, purpose, ttlMs) {
   const token = randomToken();
   await run(db, 'UPDATE account_tokens SET used_at=? WHERE user_id=? AND purpose=? AND used_at IS NULL', now(), userId, purpose);
+  const expiresAt = new Date(Date.now() + ttlMs).toISOString();
   await run(db, 'INSERT INTO account_tokens(id,user_id,purpose,token_hash,expires_at,created_at) VALUES(?,?,?,?,?,?)',
-    id('atk'), userId, purpose, await hash(token), new Date(Date.now() + ttlMs).toISOString(), now());
-  return token;
+    id('atk'), userId, purpose, await hash(token), expiresAt, now());
+  return { token, expiresAt };
 }
 async function consumeToken(db, token, purpose) {
   if (!token || typeof token !== 'string' || token.length > 200) return null;
@@ -76,8 +48,8 @@ export async function requestEmailVerification(db, user, env = {}, opts = {}) {
   const u = await first(db, 'SELECT * FROM users WHERE id=?', user.id);
   if (!u) throw new Error('sign in required');
   if (u.email_verified_at) return { ok: true, alreadyVerified: true, email: { sent: false, status: 'already_verified' } };
-  const token = await issueToken(db, u.id, 'email_verify', 24 * 3600e3);
-  const email = await queueEmail(db, u, 'email_verify', token, env, opts);
+  const issued = await issueToken(db, u.id, 'email_verify', 24 * 3600e3);
+  const email = await queueEmail(db, u, 'email_verify', issued.token, env, { ...opts, tokenExpiresAt: issued.expiresAt });
   return { ok: true, alreadyVerified: false, email };
 }
 export async function verifyEmail(db, token) {
@@ -92,8 +64,8 @@ export async function requestPasswordReset(db, email, env = {}, opts = {}) {
   const u = await first(db, 'SELECT * FROM users WHERE email=? COLLATE NOCASE', String(email || '').toLowerCase().trim());
   // Generic response either way: no account enumeration, demo never resettable.
   if (u && !isDemo(u) && u.status !== 'suspended') {
-    const token = await issueToken(db, u.id, 'password_reset', 30 * 60e3);
-    await queueEmail(db, u, 'password_reset', token, env, opts);
+    const issued = await issueToken(db, u.id, 'password_reset', 30 * 60e3);
+    await queueEmail(db, u, 'password_reset', issued.token, env, { ...opts, tokenExpiresAt: issued.expiresAt });
   }
   return { ok: true, message: 'If that account exists, reset instructions were queued. Check the configured email provider/outbox status with the operator.' };
 }
@@ -251,11 +223,11 @@ async function requirePassword(db, userId, password) {
   if (!u || !(await verifyPassword(String(password || ''), u.password_hash))) throw new Error('invalid credentials');
   return u;
 }
-export async function mfaStatus(db, userId) {
+export async function mfaStatus(db, userId, env = {}) {
   await requireSchema(db);
   const u = await first(db, 'SELECT email_verified_at,mfa_enabled_at FROM users WHERE id=?', userId);
   const rec = await first(db, 'SELECT COUNT(*) c FROM mfa_recovery_codes WHERE user_id=? AND used_at IS NULL', userId);
-  return { emailVerified: !!(u && u.email_verified_at), mfaEnabled: !!(u && u.mfa_enabled_at), recoveryCodesRemaining: rec ? rec.c : 0 };
+  return { emailVerified: !!(u && u.email_verified_at), mfaEnabled: !!(u && u.mfa_enabled_at), recoveryCodesRemaining: rec ? rec.c : 0, emailDelivery: await emailDeliveryStatus(db, userId, env) };
 }
 export async function setupMfa(db, user, password, env = {}) {
   await requireSchema(db);
@@ -329,7 +301,7 @@ export async function loginAccount(db, email, password, meta = {}, env = {}) {
   if (passwordNeedsRehash(u.password_hash))
     await run(db, 'UPDATE users SET password_hash=?,updated_at=? WHERE id=?', await hashPassword(String(password)), now(), u.id);
   if ((await hasAccountSchema(db)) && u.mfa_enabled_at && !isDemo(u)) {
-    const challenge = await issueToken(db, u.id, 'mfa_challenge', 5 * 60e3);
+    const { token: challenge } = await issueToken(db, u.id, 'mfa_challenge', 5 * 60e3);
     return { mfaRequired: true, challenge, user: { id: u.id, name: u.name, email: u.email } };
   }
   await clearLockouts(db, cleanEmail, meta.ip, u.id);

@@ -14,3 +14,7 @@ run_worker_first = ["/api/*"]
 binding = "aethermind_db"
 database_name = "aethermind-db"
 database_id = "38605077-26eb-4263-b1de-2fa649cec043"
+
+# Phase 18: durable email outbox retry dispatch (no-op summary without a provider).
+[triggers]
+crons = ["*/5 * * * *"]

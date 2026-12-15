@@ -175,3 +175,38 @@ preserved. Screenshots screenshots/phase17-desktop.png and
 screenshots/phase17-mobile.png (local QA, overflow 0). AETHERMIND_ACCOUNT_KEY Worker secret configured at deploy (value never printed/committed); MFA setup verified live. No live Resend or
 authenticator-app enrollment test yet; email remains truthful outbox until a provider is configured. Report: docs/PHASE_17_ACCOUNT_SECURITY.md.
 Verdict PASS WITH FINDINGS, staging only, not production-ready. Live verified: cookie+CSRF, CSP script-src 'self', demo read-only, mission settled, lockout 429, MFA setup gate, generic reset, session revoke. PBKDF2 600k is chained in 100k chunks (Workers WebCrypto cap).
+
+## Phase 18 email delivery (deployed staging 2026-12-15; provider unconfigured)
+106/106 tests, 0 skipped (baseline 99/99). Durable outbox with atomic-claim
+dispatch, exponential-backoff retry (max 5), Resend Idempotency-Key, provider
+message id, AES-GCM encrypted retry payload (raw tokens never stored, erased
+on send/failure/expiry/suppression), truthful queued_no_provider state,
+Svix-signed Resend webhook (raw-body HMAC, 300s replay window, svix-id
+dedupe) for delivered/bounced/complained/suppressed, recipient suppression,
+verify/reset deep links prefilled then stripped from URL, cron outbox retry.
+Migration db/migrations/0007_email_delivery.sql (+ rollback). No live email
+sent and no Resend credential extracted; live sending needs owner-entered
+Worker secrets at deploy. Report: docs/PHASE_18_EMAIL_DELIVERY.md. Verdict
+PASS WITH FINDINGS, staging only, not production-ready.
+
+## Phase 19 observability (deployed staging 2026-12-15)
+113/113 tests, 0 skipped (baseline 106/106). Structured redacted logs,
+persisted bounded minute-bucket request/error metrics (migration
+db/migrations/0008_observability.sql + rollback), retention pruning on cron,
+deep readiness on /api/health/ready (DB, migrations 0001-0008, tables, email
+backlog/dead, job leases, SIM ledger balance, provider flags only), 7 alert
+rules with dedupe/auto-resolve and truthful delivery (not_configured until
+ALERT_WEBHOOK_URL is set; HMAC-signed https webhook when configured),
+recorded synthetic checks (uptime only from recorded checks, null when none),
+backup-run ledger + local drill automation (node db/ops-backup.mjs), and a
+platform-admin ops dashboard in the Admin Console. Report + backup runbook:
+docs/PHASE_19_OBSERVABILITY.md. Verdict PASS WITH FINDINGS, staging only, not
+production-ready. No live alert/synthetic/backup recording proven yet.
+
+## Phase 20 buyer pack (deployed staging 2026-12-15; not listed)
+Premium sale page `public/sale/` (route `/sale/` once deployed) plus `buyer-pack/`:
+one-pager, 12-slide deck PPTX/PDF, feature/security/architecture docs, demo
+storyboard, valuation research, due-diligence checklist, escrow handover plan,
+listing drafts, 11-image gallery. Make-an-offer, $0 revenue, no claimed users,
+SIM finance, fixture protocol, PASS WITH FINDINGS. Tests 116/116.
+Report: docs/PHASE_20_BUYER_PACK.md.

@@ -1,10 +1,11 @@
 import * as core from './core.mjs';
 import * as repo from './db.mjs';
-import { SCHEMA_0001, SCHEMA_0002, SCHEMA_0003, SCHEMA_0004, SCHEMA_0005, SCHEMA_0006 } from './schema-sql.mjs';
+import { SCHEMA_0001, SCHEMA_0002, SCHEMA_0003, SCHEMA_0004, SCHEMA_0005, SCHEMA_0006, SCHEMA_0007, SCHEMA_0008 } from './schema-sql.mjs';
 import * as account from './account.mjs';
+import * as emailSvc from './email.mjs';
 import * as integrations from './integrations.mjs';
 import * as jobs from './jobs.mjs';
-import { correlationId, observe, metricsSnapshot } from './observability.mjs';
+import { correlationId, observe, metricsSnapshot, recordRequest, deepHealth, evaluateAlerts, runSyntheticCheck, opsDashboard, recordBackupRun, pruneObservability, structuredLog } from './observability.mjs';
 import * as up from './upgrade.mjs';
 import { SEC_HEADERS, withSecurityHeaders, checkRate, csrfCheck, parseCookies, sessionCookie, csrfCookie, clearAuthCookies, clientIp, timingSafeEqualStr } from './security.mjs';
 
@@ -16,10 +17,10 @@ const ROUTES = { '/api/health':['GET'], '/api/register':['POST'], '/api/login':[
   '/api/org/invites/accept':['POST'], '/api/negotiations':['GET','POST'], '/api/alliances':['GET','POST'],
   '/api/evidence/report':['GET'], '/api/ledger/refund':['POST'], '/api/workflows/dependencies':['GET','POST','DELETE'],
   '/api/admin/overview':['GET'], '/api/admin/orgs':['GET'], '/api/admin/users':['GET'],
-  '/api/health/live':['GET'], '/api/health/ready':['GET'], '/api/ops/metrics':['GET'],
+  '/api/health/live':['GET'], '/api/health/ready':['GET'], '/api/ops/metrics':['GET'], '/api/ops/dashboard':['GET'], '/api/ops/alerts':['GET'], '/api/ops/alerts/evaluate':['POST'], '/api/ops/synthetic':['POST'], '/api/ops/backup-runs':['POST'],
   '/api/jobs':['GET','POST'], '/api/jobs/claim':['POST'], '/api/jobs/recover':['POST'],
   '/api/org/export':['GET'], '/api/org/deletion-request':['POST'], '/api/org/deletion-cancel':['POST'],
-  '/api/integrations':['GET'], '/api/integrations/agents':['GET','POST'], '/api/integrations/negotiations':['GET','POST'] };
+  '/api/webhooks/resend':['POST'], '/api/integrations':['GET'], '/api/integrations/agents':['GET','POST'], '/api/integrations/negotiations':['GET','POST'] };
 // Parameterized upgrade routes (normalized mode). Each: [regex, methods]
 const PARAM_ROUTES = [
   [/^\/api\/agents\/[^/]+$/, ['GET','PATCH','PUT']],
@@ -237,18 +238,22 @@ async function dispatchUpgrade(req, db, url, p, b, user, orgId, role, idem, env 
 }
 
 const _initDone = new WeakSet();
+async function ensureMigrations(db) {
+  if (_initDone.has(db)) return;
+  await repo.applyMigration(db, '0001_normalized_schema', SCHEMA_0001);
+  await repo.applyMigration(db, '0002_backend_upgrade', SCHEMA_0002);
+  await repo.applyMigration(db, '0003_refund_claims', SCHEMA_0003);
+  await repo.applyMigration(db, '0004_scalability_jobs', SCHEMA_0004);
+  await repo.applyMigration(db, '0005_agent_integrations', SCHEMA_0005);
+  await repo.applyMigration(db, '0006_account_security', SCHEMA_0006);
+  await repo.applyMigration(db, '0007_email_delivery', SCHEMA_0007);
+  await repo.applyMigration(db, '0008_observability', SCHEMA_0008);
+  await repo.seedDemoNormalized(db);
+  _initDone.add(db);
+}
 async function handleNormalized(req, env, url, p, b) {
   const db = env.aethermind_db;
-  if (!_initDone.has(db)) {
-    await repo.applyMigration(db, '0001_normalized_schema', SCHEMA_0001);
-    await repo.applyMigration(db, '0002_backend_upgrade', SCHEMA_0002);
-    await repo.applyMigration(db, '0003_refund_claims', SCHEMA_0003);
-    await repo.applyMigration(db, '0004_scalability_jobs', SCHEMA_0004);
-    await repo.applyMigration(db, '0005_agent_integrations', SCHEMA_0005);
-    await repo.applyMigration(db, '0006_account_security', SCHEMA_0006);
-    await repo.seedDemoNormalized(db);
-    _initDone.add(db);
-  }
+  await ensureMigrations(db);
   const meta = { ip: clientIp(req), userAgent: req.headers.get('user-agent') || '' };
   if (p === '/api/register' && req.method === 'POST') {
     const r = await repo.register(db, b);
@@ -308,7 +313,7 @@ async function handleNormalized(req, env, url, p, b) {
   }
   if (p.startsWith('/api/account/')) {
     if (user.apiKey) return json({ error: 'api keys cannot manage account security' }, 403);
-    if (p === '/api/account/status') return json(await account.mfaStatus(db, user.id));
+    if (p === '/api/account/status') return json(await account.mfaStatus(db, user.id, env));
     if (p === '/api/account/email/request') return json(await account.requestEmailVerification(db, user, env));
     if (p === '/api/account/mfa/setup') return json(await account.setupMfa(db, user, b.password, env));
     if (p === '/api/account/mfa/confirm') return json(await account.confirmMfa(db, user, b.code, env));
@@ -317,7 +322,7 @@ async function handleNormalized(req, env, url, p, b) {
   }
   if (p === '/api/me') return json({ user: { id: user.id, name: user.name, email: user.email, apiKey: !!user.apiKey },
     orgs: user.apiKey ? [await repo.getOrg(db, user.apiKeyOrgId)].filter(Boolean) : await repo.orgsForUser(db, user.id),
-    account: user.apiKey ? null : await account.mfaStatus(db, user.id).catch(() => null),
+    account: user.apiKey ? null : await account.mfaStatus(db, user.id, env).catch(() => null),
     platformAdmin: user.apiKey ? false : await up.isPlatformAdmin(db, user.id), emergencyStop: false });
   // Non-tenant upgrade routes (session auth only, never API keys).
   if (p === '/api/org/invites/accept' && req.method === 'POST') {
@@ -331,9 +336,16 @@ async function handleNormalized(req, env, url, p, b) {
     return req.method === 'GET' ? json(await up.getUserSettings(db, user.id))
       : json(await up.updateUserSettings(db, user.id, b));
   }
-  if (p === '/api/ops/metrics') {
+  if (p.startsWith('/api/ops/')) {
     if (user.apiKey || !(await up.isPlatformAdmin(db, user.id))) return json({ error: 'platform admin only' }, 403);
-    return json({ metrics: metricsSnapshot() });
+    if (p === '/api/ops/metrics') return json({ metrics: metricsSnapshot() });
+    if (p === '/api/ops/dashboard') return json({ dashboard: await opsDashboard(db, env) });
+    if (p === '/api/ops/alerts') { const d = await opsDashboard(db, env);
+      return json({ alerts: d.alerts || [], rules: d.alertRules || [], providers: d.providers }); }
+    if (p === '/api/ops/alerts/evaluate') return json(await evaluateAlerts(db, env));
+    if (p === '/api/ops/synthetic') return json(await runSyntheticCheck(db, env));
+    if (p === '/api/ops/backup-runs') return json({ backupRun: await recordBackupRun(db, b) }, 201);
+    return json({ error: 'not found' }, 404);
   }
   if (p.startsWith('/api/admin/')) {
     if (user.apiKey || !(await up.isPlatformAdmin(db, user.id)))
@@ -382,7 +394,20 @@ async function handleNormalized(req, env, url, p, b) {
   return json({ error: 'not found' }, 404);
 }
 export default {
-  async fetch(req, env) {
+  // Phase 18: cron-driven outbox retry. No-op truthful summary when no provider
+  // is configured; never claims a send that did not happen.
+  async scheduled(event, env, ctx) {
+    if (env.AETHERMIND_DATA_MODE !== 'normalized') return;
+    const db = env.aethermind_db;
+    await ensureMigrations(db);
+    const summary = await emailSvc.processEmailOutbox(db, env, { limit: 20 });
+    const synthetic = await runSyntheticCheck(db, env);
+    const alerts = await evaluateAlerts(db, env);
+    const prune = await pruneObservability(db, env);
+    structuredLog('info', 'cron.tick', { email: summary, synthetic: synthetic.health,
+      firingAlerts: alerts.firing.length, pruned: prune.pruned });
+  },
+  async fetch(req, env, ctx) {
     const started = Date.now();
     const requestId = correlationId(req);
     const url = new URL(req.url);
@@ -392,13 +417,19 @@ export default {
       const r = json({ error: 'unsupported API version; use /api/v1/' }, 404);
       r.headers.set('X-Request-Id', requestId); return r;
     }
-    const finish = (resp) => { resp.headers.set('X-Request-Id', requestId);
+    const finish = async (resp) => { resp.headers.set('X-Request-Id', requestId);
       resp.headers.set('X-API-Version', '1');
       resp.headers.set('Server-Timing', 'app;dur=' + (Date.now() - started));
-      observe({ requestId, method: req.method, path: p, status: resp.status, durationMs: Date.now() - started });
+      const rec = { requestId, method: req.method, path: p, status: resp.status, durationMs: Date.now() - started };
+      observe(rec);
+      if (p.startsWith('/api/') && env.AETHERMIND_DATA_MODE === 'normalized' && env.aethermind_db) {
+        const persist = recordRequest(env.aethermind_db, rec).catch(() => {});
+        if (ctx && ctx.waitUntil) ctx.waitUntil(persist); else await persist;
+      }
       return resp; };
-    try { return finish(await this._handle(req, env, url, p)); }
-    catch (e) { return finish(json({ error: 'internal error' }, 500)); }
+    try { return await finish(await this._handle(req, env, url, p)); }
+    catch (e) { structuredLog('error', 'http.unhandled', { requestId, method: req.method, path: p, errorName: e?.name || 'Error' });
+      return await finish(json({ error: 'internal error' }, 500)); }
   },
   async _handle(req, env, url, p) {
     if (!p.startsWith('/api/')) return withSecurityHeaders(await env.ASSETS.fetch(req));
@@ -408,14 +439,43 @@ export default {
       if (!allowed.includes(req.method)) return json({ error: 'method not allowed' }, 405);
       const rl = checkRate(req, p);
       if (!rl.ok) { const r = json({ error: 'too many requests' }, 429); r.headers.set('Retry-After', String(rl.retryAfter)); return r; }
-      const csrf = csrfCheck(req, url);
+      const csrf = p === '/api/webhooks/resend' ? null : csrfCheck(req, url);
       if (csrf) return json({ error: csrf }, 403);
       const db = env.aethermind_db;
       await init(db);
       if (p === '/api/health/live') return json({ ok: true, live: true, product: 'AETHERMIND', apiVersion: 1 });
       if (p === '/api/health' || p === '/api/health/ready') {
-        await db.prepare('SELECT 1 AS ok').first();
-        return json({ ok: true, ready: true, product: 'AETHERMIND', mode: 'staging', apiVersion: 1, dataMode: env.AETHERMIND_DATA_MODE === 'normalized' ? 'normalized' : 'legacy-entity', mainnet: false, realFunds: false, finance: 'simulation-only', database: 'D1', demoDataLabelled: true });
+        const base = { product: 'AETHERMIND', mode: 'staging', apiVersion: 1,
+          dataMode: env.AETHERMIND_DATA_MODE === 'normalized' ? 'normalized' : 'legacy-entity',
+          mainnet: false, realFunds: false, finance: 'simulation-only', database: 'D1', demoDataLabelled: true };
+        if (env.AETHERMIND_DATA_MODE !== 'normalized') {
+          await db.prepare('SELECT 1 AS ok').first();
+          return json({ ok: true, ready: true, ...base });
+        }
+        await ensureMigrations(db);
+        const health = await deepHealth(db, env);
+        return json({ ok: health.ready, ready: health.ready, status: health.status,
+          checkedAt: health.checkedAt, checks: health.checks, providers: health.providers, ...base },
+          health.ready ? 200 : 503);
+      }
+      if (p === '/api/webhooks/resend' && req.method === 'POST') {
+        // Public provider webhook: Svix signature over the RAW body is the auth.
+        // No session, no CSRF cookie check; origin header is absent from Resend.
+        if (env.AETHERMIND_DATA_MODE !== 'normalized') return json({ error: 'email webhook requires normalized data mode' }, 501);
+        const raw = await req.text();
+        if (raw.length > 65536) return json({ error: 'body too large' }, 413);
+        await ensureMigrations(db);
+        try {
+          const r = await emailSvc.handleResendWebhook(db, raw, {
+            'svix-id': req.headers.get('svix-id') || '', 'svix-timestamp': req.headers.get('svix-timestamp') || '',
+            'svix-signature': req.headers.get('svix-signature') || '' }, env);
+          return json(r);
+        } catch (e) {
+          if (e.code === 'WEBHOOK_NOT_CONFIGURED') return json({ error: 'email webhook not configured' }, 501);
+          if (e.code === 'BAD_SIGNATURE') return json({ error: 'invalid webhook signature' }, 401);
+          if (e.code === 'BAD_BODY') return json({ error: 'invalid webhook body' }, 400);
+          throw e;
+        }
       }
       let b = {};
       if (req.method !== 'GET' && req.method !== 'HEAD') {
@@ -468,9 +528,9 @@ export default {
     } catch (e) {
       if (e && e.code === 'CONFLICT') return json({ error: e.message }, 409);
       if (e && e.code === 'LOCKED') { const r = json({ error: e.message }, 429); r.headers.set('Retry-After', String(e.retryAfter || 900)); return r; }
-      const known = /required|invalid|not found|denied|only|blocked|rejected|out of range|positive|limit reached|registration failed|sign in|unbalanced|one-sided|nothing to update|insufficient|cycle|already exists|exceeds|expired|suspended|cannot|unknown|must be|too large|not satisfied|duplicate|different email|invite|read-only|terminal|only failed|must not|fixture|MFA|verification token|reset token|already enabled|setup not started/i;
+      const known = /required|invalid|not found|denied|only|blocked|rejected|out of range|positive|limit reached|registration failed|sign in|unbalanced|one-sided|nothing to update|insufficient|cycle|already exists|exceeds|expired|suspended|cannot|unknown|must be|too large|not satisfied|duplicate|different email|invite|read-only|terminal|only failed|must not|fixture|MFA|verification token|reset token|already enabled|setup not started|backup kind|sha256 invalid|rows invalid|ops schema/i;
       if (e && known.test(e.message || '')) return json({ error: e.message }, 400);
-      console.error('aethermind internal error', e && e.message);
+      structuredLog('error', 'http.internal', { path: p, method: req.method, errorName: e?.name || 'Error' });
       return json({ error: 'internal error' }, 500);
     }
   },

@@ -153,7 +153,19 @@ async function requestPasswordReset(){try{const d=await api('/api/account/passwo
 async function resetPassword(){try{await api('/api/account/password/reset',{method:'POST',body:{token:$('resetToken').value,password:$('resetPw').value}});token=false;$('recoveryMsg').textContent='Password reset. All sessions revoked; sign in again.'}catch(e){$('recoveryMsg').textContent=e.message}}
 async function verifyEmailToken(){try{await api('/api/account/email/verify',{method:'POST',body:{token:$('verifyToken').value}});$('recoveryMsg').textContent='Email verified.';loadAccountStatus()}catch(e){$('recoveryMsg').textContent=e.message}}
 async function loadAccountStatus(){const el=$('accountOut');if(!el||!token)return;try{const d=await api('/api/account/status');
- el.innerHTML='Email verified: <b>'+(d.emailVerified?'yes':'no')+'</b> · MFA: <b>'+(d.mfaEnabled?'enabled':'disabled')+'</b> · recovery codes remaining: '+esc(d.recoveryCodesRemaining)}catch(e){el.textContent='Account status unavailable: '+e.message}}
+ const em=d.emailDelivery||{};const latest=em.latest?(' · last email: <b>'+esc(em.latest.status)+'</b>'+(em.latest.deliveryStatus?' ('+esc(em.latest.deliveryStatus)+')':'')+' · attempts '+esc(em.latest.attempts)):' · last email: none';
+ el.innerHTML='Email verified: <b>'+(d.emailVerified?'yes':'no')+'</b> · MFA: <b>'+(d.mfaEnabled?'enabled':'disabled')+'</b> · recovery codes remaining: '+esc(d.recoveryCodesRemaining)
+  +'<br>Email provider: <b>'+(em.providerConfigured?'configured':'not configured — emails are queued, not sent')+'</b> · delivery webhook: <b>'+(em.webhookConfigured?'configured':'not configured')+'</b>'+latest}catch(e){el.textContent='Account status unavailable: '+e.message}}
+/* Phase 18 deep links: ?verifyToken= / ?resetToken= from email. Token is moved
+   into the form and stripped from the URL/history immediately. */
+function consumeEmailDeepLink(){try{const q=new URLSearchParams(location.search);
+ const vt=q.get('verifyToken'),rt=q.get('resetToken');if(!vt&&!rt)return;
+ if(vt&&$('verifyToken'))$('verifyToken').value=vt;
+ if(rt&&$('resetToken'))$('resetToken').value=rt;
+ q.delete('verifyToken');q.delete('resetToken');
+ history.replaceState(null,'',location.pathname+(q.toString()?'?'+q.toString():'')+'#auth');
+ const msg=$('recoveryMsg');if(msg)msg.textContent=vt?'Verification token loaded from email link. Press Verify email.':'Reset token loaded from email link. Enter a new password, then Reset password.';
+ }catch(e){}}
 async function requestEmailVerification(){try{const d=await api('/api/account/email/request',{method:'POST',body:{}});
  $('secMsg').textContent=d.alreadyVerified?'Email already verified.':('Verification email status: '+(d.email&&d.email.status)+' (sent only if provider configured)')}catch(e){toast(e.message)}}
 async function setupMfa(){try{const d=await api('/api/account/mfa/setup',{method:'POST',body:{password:$('acctPw').value}});
@@ -949,6 +961,43 @@ async function integrationAction(id,action){
   toast('Integration '+action+' done');await loadIntegrations(false);
  }catch(e){toast(e.message);await loadIntegrations(false)}
 }
+
+/* ---------- Phase 19 observability ---------- */
+let opsData=null;
+async function loadOps(announce){
+ const out=$('opsOut');if(!out)return;
+ if(!token){out.innerHTML='<div class="state">Sign in as platform admin to load ops data.</div>';return}
+ try{
+  const d=await api('/api/ops/dashboard');opsData=d.dashboard;renderOps();
+  if(announce)toast('Ops dashboard synced from server');
+ }catch(e){out.innerHTML='<div class="state">Ops dashboard unavailable: '+esc(e.message)+'. No metrics are invented.</div>'}
+}
+async function opsAction(kind){
+ try{
+  const r=await api(kind==='synthetic'?'/api/ops/synthetic':'/api/ops/alerts/evaluate',{method:'POST',body:{}});
+  toast(kind==='synthetic'?('Synthetic check: '+r.health):('Alerts evaluated: '+r.firing.length+' firing'));
+  await loadOps(false);
+ }catch(e){toast(e.message)}
+}
+function renderOps(){
+ const d=opsData,out=$('opsOut');if(!d||!out)return;
+ const h=d.health||{},per=d.persisted||{},h24=per.last24h||{},syn=d.synthetic24h||{};
+ const checks=arr(h.checks).map(c=>'<span class="tag '+(c.status==='ok'?'ok':c.status==='degraded'?'local':'bad')+'">'+esc(c.name)+' '+esc(c.status)+'</span>').join(' ');
+ const alerts=arr(d.alerts).filter(a=>a.status==='firing');
+ const routes=arr(per.byRoute24h).slice(0,8).map(r=>'<div class="small mono">'+esc(r.method)+' '+esc(r.route)+' · '+esc(r.requests)+' req · '+esc(r.errors)+' err · '+esc(r.avgDurationMs)+'ms avg</div>').join('');
+ const errs=arr(d.recentErrors).slice(0,6).map(e=>'<div class="small mono">'+esc(fmtDate(e.at))+' · '+esc(e.method)+' '+esc(e.route)+' · '+esc(e.status)+' '+esc(e.errorCode)+'</div>').join('');
+ const backups=arr(d.backups).slice(0,5).map(b=>'<div class="small">'+esc(b.kind)+' · '+esc(b.status)+' · '+esc(b.rows??'—')+' rows · '+esc(fmtDate(b.finishedAt))+'</div>').join('');
+ out.innerHTML='<dl class="kv"><dt>Readiness</dt><dd>'+esc(h.status||'unknown')+'</dd>'
+ +'<dt>Requests 24h</dt><dd>'+esc(h24.requests??0)+' · errors '+esc(h24.serverErrors??0)+' · rate '+esc(h24.errorRate??0)+'</dd>'
+ +'<dt>Synthetic 24h</dt><dd>'+esc(syn.recordedChecks??0)+' recorded · ok rate '+(syn.okRate===null||syn.okRate===undefined?'no checks recorded':esc(syn.okRate))+'</dd>'
+ +'<dt>Alert provider</dt><dd>'+(d.providers&&d.providers.alertWebhook?'configured':'not configured — alerts are recorded, not sent')+'</dd>'
+ +'<dt>Firing alerts</dt><dd>'+alerts.length+'</dd></dl>'
+ +'<p>'+checks+'</p>'
+ +(alerts.length?alerts.map(a=>'<div class="small"><span class="tag bad">'+esc(a.severity)+'</span> '+esc(a.summary)+' · delivery '+esc(a.deliveryStatus)+'</div>').join(''):'<p class="small mut">No firing alerts recorded.</p>')
+ +'<h3 style="margin-top:16px">Top routes 24h</h3>'+(routes||'<p class="small mut">No persisted requests yet.</p>')
+ +'<h3 style="margin-top:16px">Recent errors</h3>'+(errs||'<p class="small mut">No error events recorded.</p>')
+ +'<h3 style="margin-top:16px">Backup runs</h3>'+(backups||'<p class="small mut">No backup run recorded in ops ledger yet.</p>');
+}
 function renderLocalViews(){renderWfSteps();renderNegotiations();renderAlliances();renderGovernance()}
 window.resetCam=window.resetCam||function(){};
 window.camPreset=window.camPreset||function(){};
@@ -991,5 +1040,6 @@ document.addEventListener('change',e=>{const el=e.target.closest('[data-change-a
 document.addEventListener('input',e=>{const el=e.target.closest('[data-input-action]');if(el)runAction(el.dataset.inputAction,el)});
 
 initChrome();
+consumeEmailDeepLink();
 loadAll();
 
