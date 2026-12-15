@@ -11,6 +11,16 @@ const SESSION_DAYS = 7;
 const run = (db, sql, ...b) => db.prepare(sql).bind(...b).run();
 const all = async (db, sql, ...b) => (await db.prepare(sql).bind(...b).all()).results || [];
 const first = (db, sql, ...b) => db.prepare(sql).bind(...b).first();
+export const pageParams = (opts = {}) => ({
+  limit: Math.min(500, Math.max(1, Math.floor(Number(opts.limit)) || 100)),
+  offset: Math.min(100000, Math.max(0, Math.floor(Number(opts.offset)) || 0)),
+});
+// License expiry downgrade: no active/trial license => starter limits apply.
+export async function effectiveEdition(db, orgId, edition) {
+  const lic = await first(db, `SELECT COUNT(*) c FROM licenses WHERE org_id=?
+    AND status IN ('active','trial-staging') AND (expires_at IS NULL OR expires_at>?)`, orgId, now());
+  return lic.c > 0 ? edition : 'starter';
+}
 const changes = r => (r && r.meta && typeof r.meta.changes === 'number') ? r.meta.changes : 0;
 
 export function splitSql(text) {
@@ -164,7 +174,8 @@ export async function createAgent(db, orgId, actor, data, idempotencyKey, truste
     if (prev) return getAgent(db, orgId, prev.resource_id);
   }
   const count = (await first(db, 'SELECT COUNT(*) c FROM agents WHERE org_id=?', orgId)).c;
-  if (count >= EDITIONS[org.edition].agents) throw new Error('agent limit reached for edition ' + org.edition);
+  const effA = await effectiveEdition(db, orgId, org.edition);
+  if (count >= EDITIONS[effA].agents) throw new Error('agent limit reached for edition ' + effA);
   if (!data.name) throw new Error('agent name required');
   const caps = cleanCaps(data.capabilities);
   const a = { id: id('agt'), orgId, name: cleanStr(data.name,80), owner: actor, description: cleanStr(data.description,500),
@@ -186,15 +197,18 @@ export async function getAgent(db, orgId, agentId) {
   if (!r) return null;
   return agentShape(r, (await capsFor(db, orgId, [agentId]))[agentId] || []);
 }
-export async function searchAgents(db, orgId, q = '', cap = '') {
-  let rows;
-  if (cap) rows = await all(db, `SELECT a.* FROM agents a JOIN agent_capabilities c ON c.org_id=a.org_id AND c.agent_id=a.id
-    WHERE a.org_id=? AND c.capability=? ORDER BY a.reputation DESC`, orgId, cap);
-  else rows = await all(db, 'SELECT * FROM agents WHERE org_id=? ORDER BY reputation DESC', orgId);
+export async function searchAgents(db, orgId, q = '', cap = '', opts = {}) {
+  const { limit, offset } = pageParams(opts);
+  const like = q ? '%' + String(q).toLowerCase().replace(/[%_\\]/g, '\\$&') + '%' : null;
+  const rows = cap
+    ? await all(db, `SELECT a.* FROM agents a JOIN agent_capabilities c ON c.org_id=a.org_id AND c.agent_id=a.id
+        WHERE a.org_id=? AND c.capability=? AND (? IS NULL OR LOWER(a.name) LIKE ? ESCAPE '\\' OR LOWER(a.description) LIKE ? ESCAPE '\\')
+        ORDER BY a.reputation DESC,a.id LIMIT ? OFFSET ?`, orgId, cap, like, like, like, limit, offset)
+    : await all(db, `SELECT * FROM agents WHERE org_id=?
+        AND (? IS NULL OR LOWER(name) LIKE ? ESCAPE '\\' OR LOWER(description) LIKE ? ESCAPE '\\' OR LOWER(category) LIKE ? ESCAPE '\\')
+        ORDER BY reputation DESC,id LIMIT ? OFFSET ?`, orgId, like, like, like, like, limit, offset);
   const caps = await capsFor(db, orgId, rows.map(r => r.id));
-  let agents = rows.map(r => agentShape(r, caps[r.id] || []));
-  if (q) agents = agents.filter(a => (a.name + ' ' + a.description + ' ' + a.capabilities.join(' ')).toLowerCase().includes(q.toLowerCase()));
-  return agents;
+  return rows.map(r => agentShape(r, caps[r.id] || []));
 }
 // Optimistic concurrency: caller supplies the version it read; stale writers lose.
 export async function updateAgent(db, orgId, agentId, expectedVersion, patch) {
@@ -223,7 +237,8 @@ export async function createMission(db, orgId, actor, data, idempotencyKey, trus
   const org = await requireOrg(db, orgId);
   if (org.emergencyStop) throw new Error('emergency stop active: new missions blocked');
   const mcount = (await first(db, 'SELECT COUNT(*) c FROM missions WHERE org_id=?', orgId)).c;
-  if (mcount >= EDITIONS[org.edition].missions) throw new Error('mission limit reached for edition ' + org.edition);
+  const effM = await effectiveEdition(db, orgId, org.edition);
+  if (mcount >= EDITIONS[effM].missions) throw new Error('mission limit reached for edition ' + effM);
   if (idempotencyKey) {
     const prev = await first(db, 'SELECT resource_id FROM idempotency_keys WHERE org_id=? AND operation=? AND key=?', orgId, 'mission.create', idempotencyKey);
     if (prev) return getMission(db, orgId, prev.resource_id);
@@ -257,8 +272,12 @@ export async function getMission(db, orgId, missionId) {
   const hist = await all(db, 'SELECT to_status,actor_user_id,note,created_at FROM mission_events WHERE org_id=? AND mission_id=? ORDER BY created_at,rowid', orgId, missionId);
   return { ...missionShape(r), history: hist.map(h => ({ status: h.to_status, at: h.created_at, by: h.actor_user_id, note: h.note })) };
 }
-export const listMissions = async (db, orgId) =>
-  (await all(db, 'SELECT * FROM missions WHERE org_id=? ORDER BY created_at', orgId)).map(missionShape);
+export async function listMissions(db, orgId, opts = {}) {
+  const { limit, offset } = pageParams(opts);
+  const status = opts.status || null;
+  return (await all(db, `SELECT * FROM missions WHERE org_id=? AND (? IS NULL OR status=?)
+    ORDER BY created_at,id LIMIT ? OFFSET ?`, orgId, status, status, limit, offset)).map(missionShape);
+}
 
 export async function transitionMission(db, orgId, actor, missionId, to, note = '', opts = {}) {
   const org = await requireOrg(db, orgId);
@@ -419,10 +438,11 @@ export async function ledgerBalance(db, orgId) {
   const r = await first(db, 'SELECT COALESCE(SUM(debit_minor),0) d, COALESCE(SUM(credit_minor),0) c, COUNT(*) n FROM ledger_entries WHERE org_id=?', orgId);
   return { debit: r.d / 100, credit: r.c / 100, balanced: r.d === r.c, entries: r.n, currency: 'SIM-USD', simulation: true };
 }
-export async function listLedger(db, orgId) {
+export async function listLedger(db, orgId, opts = {}) {
+  const { limit, offset } = pageParams(opts);
   const rows = await all(db, `SELECT e.*, a.code account, j.mission_id, j.kind, j.memo FROM ledger_entries e
     JOIN ledger_accounts a ON a.id=e.account_id JOIN ledger_journals j ON j.id=e.journal_id
-    WHERE e.org_id=? ORDER BY e.created_at,e.rowid`, orgId);
+    WHERE e.org_id=? ORDER BY e.created_at,e.rowid LIMIT ? OFFSET ?`, orgId, limit, offset);
   return rows.map(r => ({ id: r.id, orgId, tx: r.journal_id, account: r.account, debit: r.debit_minor / 100,
     credit: r.credit_minor / 100, currency: 'SIM-USD', missionId: r.mission_id, kind: r.kind, memo: r.memo, simulation: true, at: r.created_at }));
 }
@@ -440,8 +460,8 @@ export async function verifyEvidenceChain(db, orgId) {
   }
   return { ok: true, count: rows.length };
 }
-export const listEvidence = async (db, orgId) =>
-  (await all(db, 'SELECT * FROM evidence_records WHERE org_id=? ORDER BY seq DESC LIMIT 100', orgId)).reverse()
+export const listEvidence = async (db, orgId, opts = {}) =>
+  (await all(db, 'SELECT * FROM evidence_records WHERE org_id=? ORDER BY seq DESC LIMIT ?', orgId, pageParams(opts).limit)).reverse()
     .map(e => ({ id: e.id, orgId, actor: e.actor_user_id, type: e.type, payload: JSON.parse(e.payload_json), prevHash: e.prev_hash, hash: e.hash, seq: e.seq, at: e.created_at }));
 
 export async function securityScan(db, orgId) {
@@ -459,14 +479,14 @@ export async function securityScan(db, orgId) {
   }
   return out;
 }
-export const listSecurity = async (db, orgId) =>
-  (await all(db, 'SELECT * FROM security_events WHERE org_id=? ORDER BY created_at DESC LIMIT 100', orgId))
+export const listSecurity = async (db, orgId, opts = {}) =>
+  (await all(db, 'SELECT * FROM security_events WHERE org_id=? ORDER BY created_at DESC LIMIT ?', orgId, pageParams(opts).limit))
     .map(s => ({ id: s.id, orgId, severity: s.severity, rule: s.rule, resource: s.resource, evidence: s.evidence, status: s.status, at: s.created_at }));
-export const listAudit = async (db, orgId) =>
-  (await all(db, 'SELECT * FROM audit_records WHERE org_id=? ORDER BY created_at DESC LIMIT 100', orgId))
+export const listAudit = async (db, orgId, opts = {}) =>
+  (await all(db, 'SELECT * FROM audit_records WHERE org_id=? ORDER BY created_at DESC LIMIT ?', orgId, pageParams(opts).limit))
     .map(a => ({ id: a.id, orgId, actor: a.actor_user_id, action: a.action, detail: a.detail, at: a.created_at }));
-export const listLicenses = async (db, orgId) =>
-  (await all(db, 'SELECT * FROM licenses WHERE org_id=?', orgId))
+export const listLicenses = async (db, orgId, opts = {}) =>
+  (await all(db, 'SELECT * FROM licenses WHERE org_id=? ORDER BY created_at,id LIMIT ?', orgId, pageParams(opts).limit))
     .map(l => ({ id: l.id, orgId, edition: l.edition, status: l.status, seats: l.seats, expiresAt: l.expires_at, note: l.note }));
 
 export async function setWhiteLabel(db, orgId, actor, { brand, accent }, expectedVersion) {
@@ -493,21 +513,20 @@ export async function setEmergencyStop(db, orgId, actor, on, expectedVersion) {
   return { emergencyStop: !!on };
 }
 export async function stats(db, orgId) {
-  const q = async sql => (await first(db, sql, orgId)).c;
   const org = await requireOrg(db, orgId);
-  return {
-    agents: await q('SELECT COUNT(*) c FROM agents WHERE org_id=?'),
-    activeAgents: await q("SELECT COUNT(*) c FROM agents WHERE org_id=? AND status='active'"),
-    availableAgents: await q("SELECT COUNT(*) c FROM agents WHERE org_id=? AND status='available'"),
-    runningMissions: await q("SELECT COUNT(*) c FROM missions WHERE org_id=? AND status='running'"),
-    completedMissions: await q("SELECT COUNT(*) c FROM missions WHERE org_id=? AND status IN ('approved','settled')"),
-    failedMissions: await q("SELECT COUNT(*) c FROM missions WHERE org_id=? AND status='failed'"),
-    pendingApprovals: await q("SELECT COUNT(*) c FROM missions WHERE org_id=? AND status='verification'"),
-    settlementsSim: await q('SELECT COUNT(*) c FROM ledger_journals WHERE org_id=?'),
-    securityEvents: await q("SELECT COUNT(*) c FROM security_events WHERE org_id=? AND status='open'"),
-    evidence: await q('SELECT COUNT(*) c FROM evidence_records WHERE org_id=?'),
-    emergencyStop: org.emergencyStop,
-  };
+  const r = await first(db, `SELECT
+    (SELECT COUNT(*) FROM agents WHERE org_id=?) agents,
+    (SELECT COUNT(*) FROM agents WHERE org_id=? AND status='active') activeAgents,
+    (SELECT COUNT(*) FROM agents WHERE org_id=? AND status='available') availableAgents,
+    (SELECT COUNT(*) FROM missions WHERE org_id=? AND status='running') runningMissions,
+    (SELECT COUNT(*) FROM missions WHERE org_id=? AND status IN ('approved','settled')) completedMissions,
+    (SELECT COUNT(*) FROM missions WHERE org_id=? AND status='failed') failedMissions,
+    (SELECT COUNT(*) FROM missions WHERE org_id=? AND status='verification') pendingApprovals,
+    (SELECT COUNT(*) FROM ledger_journals WHERE org_id=?) settlementsSim,
+    (SELECT COUNT(*) FROM security_events WHERE org_id=? AND status='open') securityEvents,
+    (SELECT COUNT(*) FROM evidence_records WHERE org_id=?) evidence`,
+    orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId, orgId);
+  return { ...r, emergencyStop: org.emergencyStop };
 }
 
 export async function seedDemoNormalized(db) {

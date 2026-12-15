@@ -670,8 +670,8 @@ async function loadAll(announce){
   if(org&&org.whiteLabel){$('wlBrand').value=org.whiteLabel.brand||'AETHERMIND NEXUS';$('wlAccent').value=org.whiteLabel.accent||'#d4af6a'}
   if(!orgId)throw new Error('No organization available for this account');
   const [s,a,m,ev,led,sec,lic,au]=await Promise.all([
-   api('/api/stats'+q()),api('/api/agents'+q()),api('/api/missions'+q()),api('/api/evidence'+q()),
-   api('/api/ledger'+q()),api('/api/security'+q()),api('/api/licenses'+q()),api('/api/audit'+q())]);
+   api('/api/stats'+q()),api('/api/agents'+q()+'&limit=200'),api('/api/missions'+q()+'&limit=200'),api('/api/evidence'+q()+'&limit=100'),
+   api('/api/ledger'+q()+'&limit=200'),api('/api/security'+q()+'&limit=100'),api('/api/licenses'+q()),api('/api/audit'+q()+'&limit=100')]);
   statsData=s.stats;agents=arr(a.agents);missions=arr(m.missions);
   evidence=arr(ev.evidence);evidenceChain=ev.chain;
   ledgerRows=arr(led.ledger);ledgerBalance=led.balance;
@@ -1647,7 +1647,7 @@ function filteredIndices(){
 }
 function disposeGroup(){
  if(!group)return;
- group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())}});
+ group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.map)m.map.dispose();m.dispose()})}});
  scene.remove(group);group=new THREE.Group();scene.add(group);
  inst=halos=routes=packets=null;packetData=[];
 }
@@ -1830,7 +1830,7 @@ let lastStateSig='',frames=0,fpsStart=performance.now(),fps=0,frameMs=0,lastT=0,
 window.__perf={get fps(){return fps},get frameMs(){return frameMs},get nodes(){return nodes.length},get mode(){return currentMode},synthetic:perfCount};
 function loop(t){
  requestAnimationFrame(loop);
- if(!webglOk||!renderer||!visible)return;
+ if(!webglOk||!renderer||!visible||document.hidden){lastT=t;return;}
  const dt=lastT?t-lastT:16.7;lastT=t;
  frames++;frameMs=frameMs*.92+dt*.08;
  if(t-fpsStart>=500){fps=Math.round(frames*1000/(t-fpsStart));frames=0;fpsStart=t;

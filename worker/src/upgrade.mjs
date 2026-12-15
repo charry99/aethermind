@@ -607,14 +607,15 @@ const licenseShape = r => ({ id: r.id, orgId: r.org_id, edition: r.edition,
   status: r.expires_at && r.expires_at <= now() && r.status === 'active' ? 'expired' : r.status,
   seats: r.seats, expiresAt: r.expires_at, activatedAt: r.activated_at || null, note: r.note, version: r.version || 1 });
 export const listLicensesFull = async (db, orgId) =>
-  (await all(db, 'SELECT * FROM licenses WHERE org_id=? ORDER BY created_at', orgId)).map(licenseShape);
+  (await all(db, 'SELECT * FROM licenses WHERE org_id=? ORDER BY created_at,id LIMIT 200', orgId)).map(licenseShape);
 export async function entitlements(db, orgId) {
   const org = await repo.getOrg(db, orgId);
   const licenses = await listLicensesFull(db, orgId);
   const active = licenses.filter(l => ['active', 'trial-staging'].includes(l.status));
   const sub = await getSubscription(db, orgId);
-  return { orgId, edition: org.edition, features: EDITIONS[org.edition].features,
-    limits: { agents: EDITIONS[org.edition].agents, missions: EDITIONS[org.edition].missions, seats: EDITIONS[org.edition].seats },
+  const eff = await repo.effectiveEdition(db, orgId, org.edition);
+  return { orgId, edition: org.edition, effectiveEdition: eff, features: EDITIONS[eff].features,
+    limits: { agents: EDITIONS[eff].agents, missions: EDITIONS[eff].missions, seats: EDITIONS[eff].seats },
     licenses, licenseActive: active.length > 0,
     subscription: sub.subscription, editions: EDITIONS,
     note: 'Entitlements are configuration only. No payment is taken or required in staging.' };
@@ -691,8 +692,10 @@ const keyShape = r => ({ id: r.id, orgId: r.org_id, name: r.name, prefix: r.pref
   revokedAt: r.revoked_at, lastUsedAt: r.last_used_at, createdAt: r.created_at,
   status: r.revoked_at ? 'revoked' : (r.expires_at && r.expires_at <= now() ? 'expired' : 'active') });
 export const listApiKeys = async (db, orgId) =>
-  (await all(db, 'SELECT * FROM api_keys WHERE org_id=? ORDER BY created_at DESC', orgId)).map(keyShape);
+  (await all(db, 'SELECT * FROM api_keys WHERE org_id=? ORDER BY created_at DESC,id DESC LIMIT 200', orgId)).map(keyShape);
 export async function createApiKey(db, orgId, actor, b = {}, idempotencyKey) {
+  const activeKeys = (await first(db, 'SELECT COUNT(*) c FROM api_keys WHERE org_id=? AND revoked_at IS NULL', orgId)).c;
+  if (activeKeys >= 20) throw new Error('api key limit reached (20 active)');
   if (!cleanStr(b.name, 80)) throw new Error('api key name required');
   const scopes = [...new Set(Array.isArray(b.scopes) && b.scopes.length ? b.scopes : ['read'])];
   for (const s of scopes) if (!API_SCOPES.includes(s)) throw new Error('unknown scope: ' + s);
@@ -828,4 +831,51 @@ export async function adminSetUserStatus(db, actor, userId, status) {
   if (!changes(r)) throw new Error('user not found');
   if (status === 'suspended') { await repo.revokeAllSessions(db, userId); await run(db, 'UPDATE api_keys SET revoked_at=? WHERE created_by=? AND revoked_at IS NULL', now(), userId); }
   return { userId, status };
+}
+
+// ---------- Phase 14: data export + tenant deletion safeguards ----------
+// Export is admin-only at the route layer, capped, and never includes password
+// hashes, session tokens, API-key hashes, or invite token hashes.
+export async function exportOrg(db, orgId, actor) {
+  const cap = 500;
+  const q = async (sql) => all(db, sql + ' LIMIT ?', orgId, cap);
+  const org = await repo.getOrg(db, orgId);
+  const data = {
+    exportedAt: now(), org, capPerCollection: cap,
+    note: 'Tenant data export. Secrets (password/session/api-key/invite hashes) are excluded. Finance rows are SIM-USD simulation only.',
+    members: await q(`SELECT m.user_id,m.role,m.created_at,u.name,u.email FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.org_id=? ORDER BY m.created_at`),
+    agents: await repo.searchAgents(db, orgId, '', '', { limit: cap }),
+    missions: await repo.listMissions(db, orgId, { limit: cap }),
+    ledger: await repo.listLedger(db, orgId, { limit: cap }),
+    evidence: await repo.listEvidence(db, orgId, { limit: cap }),
+    audit: await repo.listAudit(db, orgId, { limit: cap }),
+    licenses: await listLicensesFull(db, orgId),
+    usage: await usageReport(db, orgId),
+  };
+  await audit(db, orgId, actor, 'org.exported', 'cap=' + cap).run();
+  return data;
+}
+// Deletion is a two-step safeguard: owner requests with exact org-name confirm,
+// data is NOT deleted by this call; a platform operator completes it out of band
+// after retention/legal checks. Cancel clears the request.
+export async function requestOrgDeletion(db, orgId, actor, confirmName) {
+  const role = await repo.roleOf(db, actor, orgId);
+  if (role !== 'org-owner') throw new Error('org-owner only: deletion request denied');
+  const org = await repo.getOrg(db, orgId);
+  if (org.demo) throw new Error('demo organization cannot be deleted');
+  if (String(confirmName || '') !== org.name) throw new Error('confirmName must exactly match organization name');
+  const r = await run(db, `UPDATE organizations SET deletion_requested_at=?, deletion_requested_by=?, version=version+1, updated_at=?
+    WHERE id=? AND deletion_requested_at IS NULL`, now(), actor, now(), orgId);
+  if (!changes(r)) throw new Error('deletion already requested for this organization');
+  await audit(db, orgId, actor, 'org.deletion-requested', org.name).run();
+  return { deletionRequested: true, orgId, note: 'No data deleted yet. Platform operator completes deletion after retention checks; cancel anytime before completion.' };
+}
+export async function cancelOrgDeletion(db, orgId, actor) {
+  const role = await repo.roleOf(db, actor, orgId);
+  if (role !== 'org-owner') throw new Error('org-owner only: deletion cancel denied');
+  const r = await run(db, `UPDATE organizations SET deletion_requested_at=NULL, deletion_requested_by=NULL, version=version+1, updated_at=?
+    WHERE id=? AND deletion_requested_at IS NOT NULL`, now(), orgId);
+  if (!changes(r)) throw new Error('no deletion request to cancel');
+  await audit(db, orgId, actor, 'org.deletion-cancelled', '').run();
+  return { deletionRequested: false, orgId };
 }

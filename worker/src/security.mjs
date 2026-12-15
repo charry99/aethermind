@@ -52,8 +52,19 @@ export function clientIp(req) {
 export function checkRate(req, pathname) {
   const ip = clientIp(req);
   if (pathname === '/api/login' || pathname === '/api/register') return rateLimit('auth:' + ip, 20, 5 * 60e3);
-  if (req.method !== 'GET') return rateLimit('write:' + ip, 120, 60e3);
-  return rateLimit('read:' + ip, 600, 60e3);
+  // Per-principal bucket (token fingerprint, never the token itself) so one
+  // account/key cannot exhaust the shared IP budget for everyone behind a NAT.
+  const auth = req.headers.get('authorization') || '';
+  let fp = 0; for (let i = 0; i < auth.length; i++) fp = ((fp << 5) - fp + auth.charCodeAt(i)) | 0;
+  const principal = auth ? ':p' + (fp >>> 0).toString(36) : '';
+  if (req.method !== 'GET') {
+    const byIp = rateLimit('write:' + ip, 600, 60e3);
+    if (!byIp.ok) return byIp;
+    return rateLimit('write' + principal + ':' + ip, 120, 60e3);
+  }
+  const byIp = rateLimit('read:' + ip, 3000, 60e3);
+  if (!byIp.ok) return byIp;
+  return rateLimit('read' + principal + ':' + ip, 600, 60e3);
 }
 // CSRF: auth is Bearer header (not cookie), so classic CSRF does not apply.
 // Defence in depth: reject cross-origin writes and non-JSON write bodies.

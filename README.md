@@ -107,3 +107,22 @@ screenshots/live-audit-*.png (identical deployed assets locally, API routed live
 Reports: docs/AUDIT-FINAL-2026-12-15.md, docs/AUDIT-INITIAL.md,
 docs/3D-STATE-MAPPING.md. Still staging, not production/enterprise-ready:
 independent audit, MFA/reset/monitoring, real-GPU perf remain open.
+
+## Phase 14 scalability (DEPLOYED to staging 2026-12-15)
+77/77 tests. Pagination, durable execution jobs (lease/fencing/retry/dead-letter),
+API v1 alias + health live/ready, correlation IDs, org export/deletion safeguard,
+license-expiry downgrade. Worker version bf93acf3-34e0-4dde-9b6f-897c5c3e3b10.
+Migration 0004 applied to live D1 (execution_jobs + execution_job_events verified).
+Fresh pre-deploy D1 backup backups/aethermind-db-20261215T071714Z.sql (SHA-256
+d66ca57a1ebb0f1a17c8c6762a959b6d039600297d03dfab48e356f4e944f1a1, drill PASS
+646 rows, FK violations 0; contains password hashes, treat as secret, never commit).
+Rollback: redeploy previous Worker 4368c2bc or restore that backup (0004 additive,
+rollback file db/migrations/0004_rollback.sql). Live verified: health live/ready,
+v1 alias, correlation ID echo, Server-Timing, fresh org agent/mission, pagination
+limit=1, job enqueue queued -> claim leased fencing 1, org export no secrets,
+cross-tenant 403, emergency stop blocks mission (400) then releases, CSP/HSTS/
+X-Frame-Options DENY, console errors none, overflow 0 desktop/mobile. Screenshots
+screenshots/live-phase14-*.png (identical deployed assets locally, API routed live).
+Reports: docs/PHASE_14_ARCHITECTURE.md, docs/PHASE_14_SCALABILITY_REPORT.md,
+docs/PHASE_14_OPERATIONS.md. Verdict PASS WITH FINDINGS, staging only, not
+production-ready.
