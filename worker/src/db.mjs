@@ -95,7 +95,7 @@ export async function register(db, { name, email, password, orgName }) {
       .bind(id('mem'), org.id, user.id, 'org-owner', at),
     db.prepare('INSERT INTO organization_settings(org_id,updated_at) VALUES(?,?)').bind(org.id, at),
     db.prepare('INSERT INTO licenses(id,org_id,edition,status,seats,expires_at,note,created_at) VALUES(?,?,?,?,?,?,?,?)')
-      .bind(id('lic'), org.id, org.edition, 'trial-staging', EDITIONS[org.edition].seats, null, 'Staging evaluation license. No payment taken.', at),
+      .bind(id('lic'), org.id, org.edition, 'trial-staging', EDITIONS[org.edition].seats, new Date(Date.now()+30*864e5).toISOString(), 'Staging evaluation license (30-day trial). No payment taken.', at),
     auditStmt(db, org.id, user.id, 'org.created', org.name),
   ]);
   return { user, org };
@@ -390,7 +390,8 @@ export async function postJournal(db, orgId, actor, { missionId, kind = 'escrow-
   }
   if (debit !== credit || debit === 0) throw new Error(`unbalanced journal: debit ${debit} != credit ${credit}`);
   if (missionId) { const mm = await getMission(db, orgId, missionId); if (!mm) throw new Error('mission not found in org');
-    if (kind === 'settlement' && ['cancelled','expired','rejected'].includes(mm.status)) throw new Error('terminal mission cannot settle'); }
+    if (kind === 'settlement' && !['approved','settled'].includes(mm.status)) throw new Error('settlement requires an approved mission'); }
+  if (kind === 'settlement' && !missionId) throw new Error('settlement requires a missionId');
   if (idempotencyKey) {
     const prev = await first(db, 'SELECT id FROM ledger_journals WHERE org_id=? AND idempotency_key=?', orgId, idempotencyKey);
     if (prev) return { tx: prev.id, simulation: true, idempotentReplay: true, note: 'Simulation only. No real funds moved.' };
@@ -461,7 +462,7 @@ export async function verifyEvidenceChain(db, orgId) {
   return { ok: true, count: rows.length };
 }
 export const listEvidence = async (db, orgId, opts = {}) =>
-  (await all(db, 'SELECT * FROM evidence_records WHERE org_id=? ORDER BY seq DESC LIMIT ?', orgId, pageParams(opts).limit)).reverse()
+  (await all(db, 'SELECT * FROM evidence_records WHERE org_id=? ORDER BY seq ASC LIMIT ? OFFSET ?', orgId, pageParams(opts).limit, pageParams(opts).offset))
     .map(e => ({ id: e.id, orgId, actor: e.actor_user_id, type: e.type, payload: JSON.parse(e.payload_json), prevHash: e.prev_hash, hash: e.hash, seq: e.seq, at: e.created_at }));
 
 export async function securityScan(db, orgId) {

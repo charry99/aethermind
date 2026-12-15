@@ -40,12 +40,35 @@ function ipv4Private(ip) {
     (a === 100 && b >= 64 && b <= 127) || (a === 192 && b === 0) ||
     (a === 198 && (b === 18 || b === 19)) || a >= 224;
 }
+function ipv6Bytes(s){
+  s=s.toLowerCase().replace(/^\[|\]$/g,'');
+  const v4=s.match(/(\d+\.\d+\.\d+\.\d+)$/);
+  if(v4){const p=v4[1].split('.').map(Number);if(p.some(n=>n>255))return null;
+    s=s.slice(0,s.length-v4[1].length)+((p[0]<<8)|p[1]).toString(16)+':'+((p[2]<<8)|p[3]).toString(16);}
+  const halves=s.split('::'); if(halves.length>2)return null;
+  const parse=h=>h?h.split(':').map(x=>parseInt(x,16)):[];
+  let g; if(halves.length===2){const l=parse(halves[0]),r=parse(halves[1]);
+    if(l.length+r.length>8)return null; g=[...l,...Array(8-l.length-r.length).fill(0),...r];}
+  else g=parse(s);
+  if(g.length!==8||g.some(n=>!Number.isInteger(n)||n<0||n>65535))return null;
+  return g.flatMap(n=>[n>>8,n&255]);
+}
 function ipv6Private(ip) {
-  const s = ip.toLowerCase().replace(/^\[|\]$/g, '');
-  if (s === '::1' || s === '::') return true;
-  if (/^fe[89ab]/.test(s) || /^f[cd]/.test(s) || /^ff/.test(s)) return true; // link-local, ULA, multicast
-  const mapped = s.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (mapped) return ipv4Private(mapped[1]);
+  const b=ipv6Bytes(ip); if(!b)return true;
+  const embedded=()=>ipv4Private(b.slice(12).join('.'));
+  if(b.every(x=>x===0))return true; // ::
+  if(b.slice(0,15).every(x=>x===0)&&b[15]===1)return true; // ::1
+  if(b.slice(0,10).every(x=>x===0)&&b[10]===255&&b[11]===255)return embedded(); // v4-mapped
+  if(b.slice(0,12).every(x=>x===0))return embedded(); // v4-compatible
+  if(b[0]===0&&b[1]===0x64&&b[2]===0xff&&b[3]===0x9b)return embedded(); // NAT64
+  if(b[0]===0x20&&b[1]===0x02)return ipv4Private(b.slice(2,6).join('.')); // 6to4
+  if(b[0]===0x20&&b[1]===0x01&&b[2]===0&&b[3]===0)return true; // Teredo
+  if(b[0]===0x20&&b[1]===0x01&&b[2]===0x0d&&b[3]===0xb8)return true; // documentation
+  if(b[0]===0x01&&b[1]===0&&b[2]===0&&b[3]===0)return true; // discard 100::/64
+  if((b[0]&0xfe)===0xfc)return true; // ULA
+  if(b[0]===0xfe&&(b[1]&0xc0)===0x80)return true; // link-local
+  if(b[0]===0xfe&&(b[1]&0xc0)===0xc0)return true; // site-local fec0::/10
+  if(b[0]===0xff)return true; // multicast
   return false;
 }
 export function isPrivateAddress(ip) {
@@ -59,7 +82,9 @@ export function validateEndpoint(raw, { allowHttpFixture = false } = {}) {
   if (u.protocol !== 'https:' && !(allowHttpFixture && u.protocol === 'http:'))
     throw new Error('endpoint must use https (TLS required)');
   if (u.username || u.password) throw new Error('endpoint URL must not embed credentials');
-  const host = u.hostname.toLowerCase();
+  const host = u.hostname.toLowerCase().replace(/\.+$/,'');
+  if(!host.includes(':') && !host.includes('.')) throw new Error('endpoint host is blocked (single-label name)');
+  for(const k of u.searchParams.keys()) if(/key|token|secret|password|credential|auth/i.test(k)) throw new Error('endpoint URL must not contain credential query parameters');
   if (!host || BLOCKED_HOST.test(host) || host === 'metadata.google.internal')
     throw new Error('endpoint host is blocked (private/local name)');
   if (/^\d+\.\d+\.\d+\.\d+$/.test(host) || host.includes(':')) {
@@ -86,10 +111,12 @@ export async function assertPublicDestination(url, resolver) {
 async function dohResolve(host) {
   const out = [];
   for (const type of ['A', 'AAAA']) {
-    const r = await fetch('https://cloudflare-dns.com/dns-query?name=' + encodeURIComponent(host) + '&type=' + type,
-      { headers: { accept: 'application/dns-json' } });
+    const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),5000);
+    let r; try{ r = await fetch('https://cloudflare-dns.com/dns-query?name=' + encodeURIComponent(host) + '&type=' + type,
+      { headers: { accept: 'application/dns-json' }, signal: ctrl.signal }); } finally { clearTimeout(t); }
     if (!r.ok) throw new Error('doh ' + r.status);
-    const j = await r.json();
+    const txt=await r.text(); if(txt.length>65536) throw new Error('doh response too large');
+    const j = JSON.parse(txt);
     for (const a of (j.Answer || [])) if (a.type === 1 || a.type === 28) out.push(a.data);
   }
   return out;
@@ -130,7 +157,7 @@ export function parseDiscovery(protocol, doc) {
     return { name: str(doc.name, 120), description: str(doc.description, 500), version: str(doc.version, 40),
       protocolVersion: version, endpointUrl: String(iface.url), binding: iface.protocolBinding || 'JSONRPC',
       signed: Array.isArray(doc.signatures) && doc.signatures.length > 0,
-      capabilities: validateCapabilities((doc.skills || []).map(s => ({ name: s.id || s.name, description: s.description, taskTypes: s.tags || [] }))) };
+      capabilities: validateCapabilities((Array.isArray(doc.skills)?doc.skills:[]).filter(s=>s&&typeof s==='object').map(s => ({ name: s.id || s.name, description: s.description, taskTypes: s.tags || [] }))) };
   }
   if (protocol === 'mcp') {
     // Accept server/discover (2026-07-28) or initialize result (<=2025-11-25) shapes.
@@ -152,12 +179,12 @@ export function parseDiscovery(protocol, doc) {
     if (!paths.length && !doc.webhooks) throw new Error('OpenAPI document has no paths or webhooks');
     return { name: str(doc.info.title, 120), description: str(doc.info.description, 500),
       version: str(doc.info.version, 40), protocolVersion: v.slice(0, 3), endpointUrl: null, binding: 'http-json',
-      signed: false, capabilities: validateCapabilities(paths.slice(0, 50).map(p => ({ name: p.replace(/^\//, '') || 'root' }))) };
+      signed: false, signatureVerified: false, capabilities: validateCapabilities(paths.slice(0, 50).map(p => ({ name: (p.replace(/^\//, '').replace(/[{}]/g,'').replace(/\//g,'.') || 'root') }))) };
   }
   if (protocol === 'webhook') {
     if (doc.aethermindWebhook !== '1.0' || !doc.name) throw new Error('webhook profile document must declare aethermindWebhook 1.0 and name');
     return { name: str(doc.name, 120), description: str(doc.description, 500), version: str(doc.version || '1.0', 40),
-      protocolVersion: '1.0', endpointUrl: null, binding: 'https-post', signed: true,
+      protocolVersion: '1.0', endpointUrl: null, binding: 'https-post', signed: false, signatureVerified: false,
       capabilities: validateCapabilities(doc.capabilities || []) };
   }
   throw new Error('unknown protocol: ' + protocol);
@@ -197,9 +224,10 @@ const shape = r => r && ({ id: r.id, orgId: r.org_id, externalId: r.external_id,
   lastError: r.last_error, reputation: r.reputation, completed: r.completed, failed: r.failed,
   fixture: !!r.fixture, fixtureLabel: r.fixture ? 'TEST FIXTURE - not a live external connection' : null,
   version: r.version, createdAt: r.created_at, updatedAt: r.updated_at });
+const safeJson=(s,d)=>{try{return JSON.parse(s||'')}catch{return d}};
 const negShape = r => r && ({ id: r.id, orgId: r.org_id, externalAgentId: r.external_agent_id, missionId: r.mission_id,
-  status: r.status, taskType: r.task_type, input: JSON.parse(r.input_json || '{}'),
-  output: r.output_json ? JSON.parse(r.output_json) : null, terms: JSON.parse(r.terms_json || '{}'),
+  status: r.status, taskType: r.task_type, input: safeJson(r.input_json,{}),
+  output: r.output_json ? safeJson(r.output_json,{truncated:true}) : null, terms: safeJson(r.terms_json,{}),
   failureReason: r.failure_reason, version: r.version, createdAt: r.created_at, updatedAt: r.updated_at });
 
 async function audit(db, orgId, actor, action, detail) {
@@ -207,11 +235,14 @@ async function audit(db, orgId, actor, action, detail) {
     id('aud'), orgId, actor || null, action, String(detail || '').slice(0, 500), now());
 }
 async function evidence(db, orgId, actor, type, payload) {
-  const prev = await first(db, 'SELECT hash,seq FROM evidence_records WHERE org_id=? ORDER BY seq DESC LIMIT 1', orgId);
-  const prevHash = prev ? prev.hash : 'GENESIS'; const seq = prev ? prev.seq + 1 : 1; const at = now();
-  const body = JSON.stringify({ orgId, actor: actor || null, type, payload, prevHash, at });
-  await run(db, 'INSERT INTO evidence_records(id,org_id,actor_user_id,type,payload_json,prev_hash,hash,seq,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
-    id('evd'), orgId, actor || null, type, JSON.stringify(payload), prevHash, await hash(body), seq, at);
+  for(let attempt=0;attempt<50;attempt++){
+    const prev = await first(db, 'SELECT hash,seq FROM evidence_records WHERE org_id=? ORDER BY seq DESC LIMIT 1', orgId);
+    const prevHash = prev ? prev.hash : 'GENESIS'; const seq = prev ? prev.seq + 1 : 1; const at = now();
+    const body = JSON.stringify({ orgId, actor: actor || null, type, payload, prevHash, at });
+    try{ await run(db, 'INSERT INTO evidence_records(id,org_id,actor_user_id,type,payload_json,prev_hash,hash,seq,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
+      id('evd'), orgId, actor || null, type, JSON.stringify(payload), prevHash, await hash(body), seq, at); return; }
+    catch(e){ if(!/UNIQUE|unique/.test(String(e.message))||attempt===49) throw e; }
+  }
 }
 async function event(db, orgId, agentId, negotiationId, ev, detail) {
   await run(db, 'INSERT INTO external_events(id,org_id,external_agent_id,negotiation_id,event,detail_json,created_at) VALUES(?,?,?,?,?,?,?)',
@@ -234,8 +265,10 @@ export async function registerExternalAgent(db, orgId, actor, b = {}) {
   let credentialRef = null;
   if (authType !== 'none') {
     credentialRef = String(b.credentialRef || '');
-    if (!/^INTEGRATION_SECRET_[A-Z0-9_]{1,60}$/.test(credentialRef))
-      throw new Error('credentialRef must name an env secret like INTEGRATION_SECRET_<NAME>; raw secrets are never accepted or stored');
+    const orgTag=String(orgId).toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if (!new RegExp('^INTEGRATION_SECRET_'+orgTag+'_[A-Z0-9_]{1,40}$').test(credentialRef))
+      throw new Error('credentialRef must be bound to this org: INTEGRATION_SECRET_<ORGID>_<NAME>; raw secrets are never accepted or stored');
+    if (b.fixture) throw new Error('fixture agents must not carry real credentials');
   }
   if (b.credential || b.secret || b.apiKey || b.token) throw new Error('raw credentials are not accepted; use credentialRef');
   const caps = validateCapabilities(b.capabilities);
@@ -284,19 +317,26 @@ export async function secureFetch(url, { method = 'POST', headers = {}, body, ti
   const doFetch = fetchImpl || fetch;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), Math.min(30000, Math.max(100, timeoutMs)));
-  let resp;
   try {
-    resp = await doFetch(u.toString(), { method, headers, body, redirect: 'manual', signal: ctrl.signal });
+    const resp = await doFetch(u.toString(), { method, headers, body, redirect: 'manual', signal: ctrl.signal });
+    if (resp.status >= 300 && resp.status < 400) throw new Error('external redirect refused (SSRF protection)');
+    let text='';
+    if(resp.body && resp.body.getReader){
+      const reader=resp.body.getReader(); const dec=new TextDecoder(); let bytes=0;
+      for(;;){ const {done,value}=await reader.read(); if(done)break; bytes+=value.length;
+        if(bytes>MAX_RESPONSE_BYTES){ try{await reader.cancel();}catch{} throw new Error('external response too large'); }
+        text+=dec.decode(value,{stream:true}); }
+      text+=dec.decode();
+    } else { text=await resp.text(); if(text.length>MAX_RESPONSE_BYTES) throw new Error('external response too large'); }
+    return { status: resp.status, text, headers: resp.headers };
   } catch (e) {
+    if(/too large|redirect refused/.test(String(e.message))) throw e;
     throw new Error(e && e.name === 'AbortError' ? 'external request timed out' : 'external request failed (network/TLS): ' + (e && e.message || 'unknown'));
   } finally { clearTimeout(timer); }
-  if (resp.status >= 300 && resp.status < 400) throw new Error('external redirect refused (SSRF protection)');
-  const text = await resp.text();
-  if (text.length > MAX_RESPONSE_BYTES) throw new Error('external response too large');
-  return { status: resp.status, text, headers: resp.headers };
 }
 function secretFor(env, agent) {
   if (!agent.credential_ref) return null;
+  if (agent.fixture) throw new Error('fixture agents must not use real credentials');
   const v = env && env[agent.credential_ref];
   if (!v) throw new Error('credential secret not configured in environment (' + agent.credential_ref + ')');
   return v;
@@ -335,11 +375,12 @@ export async function buildProtocolRequest(agent, negotiation, env) {
   }
   return { url: agent.endpoint_url, method: 'POST', headers, bodyText };
 }
-export function parseProtocolResponse(agent, status, text) {
+export function parseProtocolResponse(agent, status, text, negotiationId) {
   if (status < 200 || status >= 300) throw new Error('external agent returned HTTP ' + status);
   let doc; try { doc = JSON.parse(text); } catch { throw new Error('external response is not valid JSON (schema violation)'); }
   if (agent.protocol === 'a2a' || agent.protocol === 'mcp') {
-    if (doc.jsonrpc !== '2.0') throw new Error('external response missing jsonrpc 2.0 (schema violation)');
+    if (!doc || typeof doc!=='object' || doc.jsonrpc !== '2.0') throw new Error('external response missing jsonrpc 2.0 (schema violation)');
+    if (negotiationId && doc.id !== undefined && String(doc.id)!==String(negotiationId)) throw new Error('external response id mismatch (schema violation)');
     if (doc.error) throw new Error('external agent error: ' + str(doc.error.message || 'unknown', 200));
     if (doc.result === undefined) throw new Error('external response missing result (schema violation)');
     return doc.result;
@@ -382,7 +423,10 @@ export async function verifyExternalAgent(db, orgId, actor, agentId, deps = {}) 
   const r = await secureFetch(url, { method: 'GET', headers: { accept: 'application/json' }, resolver: deps.resolver, fetchImpl: deps.fetchImpl, timeoutMs: deps.timeoutMs });
   if (r.status !== 200) throw new Error('verification fetch returned HTTP ' + r.status);
   let doc; try { doc = JSON.parse(r.text); } catch { throw new Error('discovery document is not valid JSON'); }
-  parseDiscovery(agent.protocol, doc); // shape must be valid too
+  const parsed = parseDiscovery(agent.protocol, doc);
+  if (parsed.protocolVersion !== agent.protocol_version) throw new Error('protocol version mismatch in verification');
+  if (new URL(url).origin !== new URL(agent.endpoint_url).origin) throw new Error('discovery origin does not match endpoint origin; identity remains unverified');
+  if (parsed.endpointUrl && new URL(parsed.endpointUrl).origin !== new URL(agent.endpoint_url).origin) throw new Error('discovery interface origin does not match endpoint origin; identity remains unverified');
   const presented = String(doc.aethermindChallenge || '');
   if (!presented || (await hash(presented)) !== agent.challenge_hash)
     throw new Error('endpoint ownership challenge not proven; identity remains unverified');
@@ -408,18 +452,18 @@ export async function createNegotiation(db, orgId, actor, b = {}, idempotencyKey
   }
   const taskType = str(b.taskType, 80);
   const caps = JSON.parse(agent.capabilities_json || '[]');
-  if (taskType && caps.length && !caps.some(c => c.name === taskType || (c.taskTypes || []).includes(taskType)))
+  if (taskType && !caps.some(c => c.name === taskType || (c.taskTypes || []).includes(taskType)))
     throw new Error('task type not in external agent capabilities: ' + taskType);
   const inputText = JSON.stringify(b.input || {});
   if (inputText.length > 16384) throw new Error('negotiation input too large');
   if (idempotencyKey) {
     const prev = await first(db, 'SELECT * FROM external_negotiations WHERE org_id=? AND idempotency_key=?', orgId, idempotencyKey);
-    if (prev) return { negotiation: negShape(prev), idempotentReplay: true };
+    if (prev) { if(prev.external_agent_id!==agent.id||prev.task_type!==taskType||prev.input_json!==inputText) throw new Error('idempotency key reused with different payload'); return { negotiation: negShape(prev), idempotentReplay: true }; }
   }
   const negId = id('xng'); const at = now();
   await run(db, `INSERT INTO external_negotiations(id,org_id,external_agent_id,mission_id,status,task_type,input_json,terms_json,idempotency_key,created_by,created_at,updated_at)
     VALUES(?,?,?,?,'DISCOVERED',?,?,?,?,?,?,?)`, negId, orgId, agent.id, missionId, taskType, inputText,
-    JSON.stringify(b.terms || {}).slice(0, 4000), idempotencyKey || null, actor, at, at);
+    (()=>{const t=JSON.stringify(b.terms||{}); if(t.length>4000) throw new Error('negotiation terms too large'); return t;})(), idempotencyKey || null, actor, at, at);
   await event(db, orgId, agent.id, negId, 'negotiation-discovered', { taskType });
   return { negotiation: negShape(await first(db, 'SELECT * FROM external_negotiations WHERE org_id=? AND id=?', orgId, negId)) };
 }
@@ -436,7 +480,9 @@ export async function transitionNegotiation(db, orgId, actor, negId, to, b = {})
   if (!neg) throw new Error('negotiation not found in org');
   const allowed = NEGOTIATION_FLOW[neg.status] || [];
   if (!allowed.includes(to)) throw new Error('invalid negotiation transition ' + neg.status + ' -> ' + to);
+  if (['EXECUTING','SUBMITTED'].includes(to) && !b._viaExecute) throw new Error('EXECUTING/SUBMITTED are only reachable via executeNegotiation');
   if (to === 'COMPLETED' && !b.verifiedOutcome) throw new Error('verifiedOutcome required to complete and award reputation');
+  if (to === 'COMPLETED' && !neg.output_json) throw new Error('stored execution output required to complete');
   const org = await first(db, 'SELECT emergency_stop FROM organizations WHERE id=?', orgId);
   if (org && org.emergency_stop && ['ACCEPTED', 'EXECUTING'].includes(to))
     throw new Error('emergency stop is on: external execution blocked');
@@ -469,25 +515,30 @@ export async function executeNegotiation(db, orgId, actor, negId, env = {}, deps
     throw new Error('external agent identity is unverified; execution refused');
   const org = await first(db, 'SELECT emergency_stop FROM organizations WHERE id=?', orgId);
   if (org && org.emergency_stop) throw new Error('emergency stop is on: external execution blocked');
-  await transitionNegotiation(db, orgId, actor, negId, 'EXECUTING');
+  const capsNow = safeJson(agent.capabilities_json,[]);
+  if (neg.task_type && !capsNow.some(c=>c.name===neg.task_type||(c.taskTypes||[]).includes(neg.task_type))) throw new Error('task type no longer in external agent capabilities');
+  await transitionNegotiation(db, orgId, actor, negId, 'EXECUTING', {_viaExecute:true});
   const fresh = await first(db, 'SELECT * FROM external_negotiations WHERE org_id=? AND id=?', orgId, negId);
   try {
     const req = await buildProtocolRequest(agent, fresh, env);
     const r = await secureFetch(req.url, { method: req.method, headers: req.headers, body: req.bodyText,
       resolver: deps.resolver, fetchImpl: deps.fetchImpl, timeoutMs: deps.timeoutMs });
-    const result = parseProtocolResponse(agent, r.status, r.text);
-    const outputText = JSON.stringify(result).slice(0, 16384);
-    await run(db, "UPDATE external_negotiations SET status='SUBMITTED',output_json=?,version=version+1,updated_at=? WHERE org_id=? AND id=? AND status='EXECUTING'",
+    const result = parseProtocolResponse(agent, r.status, r.text, negId);
+    let outputText = JSON.stringify(result); if(outputText.length>16384) outputText=JSON.stringify({truncated:true,outputHash:await hash(outputText),preview:outputText.slice(0,12000)});
+    const org2 = await first(db, 'SELECT emergency_stop FROM organizations WHERE id=?', orgId);
+    if (org2 && org2.emergency_stop) throw new Error('emergency stop turned on during execution; submission not recorded');
+    const upd = await run(db, "UPDATE external_negotiations SET status='SUBMITTED',output_json=?,version=version+1,updated_at=? WHERE org_id=? AND id=? AND status='EXECUTING'",
       outputText, now(), orgId, negId);
+    if (!changes(upd)) throw new Error('negotiation no longer EXECUTING (cancelled during execution); submission not recorded');
     await run(db, "UPDATE external_agents SET health_status='healthy',last_health_at=?,last_error=NULL,updated_at=? WHERE org_id=? AND id=?", now(), now(), orgId, agent.id);
     await event(db, orgId, agent.id, negId, 'execution-submitted', { fixture: !!agent.fixture, outputHash: await hash(outputText) });
     await evidence(db, orgId, actor, 'external-negotiation.submitted',
       { negotiationId: negId, externalAgentId: agent.id, missionId: neg.mission_id, outputHash: await hash(outputText), fixture: !!agent.fixture });
     return { negotiation: await getNegotiation(db, orgId, negId), fixture: !!agent.fixture };
   } catch (e) {
-    await run(db, "UPDATE external_negotiations SET status='FAILED',failure_reason=?,version=version+1,updated_at=? WHERE org_id=? AND id=? AND status='EXECUTING'",
+    const updF = await run(db, "UPDATE external_negotiations SET status='FAILED',failure_reason=?,version=version+1,updated_at=? WHERE org_id=? AND id=? AND status='EXECUTING'",
       String(e.message).slice(0, 300), now(), orgId, negId);
-    await run(db, "UPDATE external_agents SET health_status='unhealthy',last_health_at=?,last_error=?,failed=failed+1,updated_at=? WHERE org_id=? AND id=?",
+    if (changes(updF)) await run(db, "UPDATE external_agents SET health_status='unhealthy',last_health_at=?,last_error=?,failed=failed+1,updated_at=? WHERE org_id=? AND id=?",
       now(), String(e.message).slice(0, 300), now(), orgId, agent.id);
     await event(db, orgId, agent.id, negId, 'execution-failed', { error: String(e.message).slice(0, 300) });
     throw e;
@@ -497,9 +548,14 @@ export async function executeNegotiation(db, orgId, actor, negId, env = {}, deps
 export async function acceptWebhookCallback(db, orgId, agentId, bodyText, envelope, env = {}) {
   const agent = await rawAgent(db, orgId, agentId);
   if (!agent) throw new Error('external agent not found in org');
+  if (agent.identity_status==='revoked') throw new Error('external agent is revoked');
+  if (!envelope || typeof envelope.nonce!=='string' || envelope.nonce.length<8 || envelope.nonce.length>128) throw new Error('invalid webhook nonce');
   if (agent.auth_type !== 'hmac') throw new Error('webhook callbacks require hmac auth configuration');
   const secret = secretFor(env, agent);
   await verifyEnvelope(secret, bodyText, envelope);
+  let preDoc; try { preDoc = JSON.parse(bodyText); } catch { throw new Error('webhook body is not valid JSON'); }
+  if (preDoc.negotiationId && !(await first(db,'SELECT id FROM external_negotiations WHERE org_id=? AND id=?',orgId,preDoc.negotiationId))) throw new Error('negotiation not found in org');
+  await run(db,'DELETE FROM external_replay_nonces WHERE org_id=? AND expires_at<=?',orgId,now());
   const expires = new Date(Date.now() + 600e3).toISOString();
   try {
     await run(db, 'INSERT INTO external_replay_nonces(org_id,external_agent_id,nonce,expires_at) VALUES(?,?,?,?)',

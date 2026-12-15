@@ -74,7 +74,7 @@ export async function claimJob(db, orgId, workerId, opts = {}) {
   const r = await run(db, `UPDATE execution_jobs SET status='leased', lease_owner=?, lease_token=?, lease_expires_at=?,
       fencing_token=fencing_token+1, attempts=attempts+1, updated_at=?
     WHERE org_id=? AND id=(SELECT id FROM execution_jobs WHERE org_id=? AND available_at<=?
-      AND (status='queued' OR (status='leased' AND lease_expires_at<=?))
+      AND attempts<max_attempts AND (status='queued' OR (status='leased' AND lease_expires_at<=?))
       AND EXISTS(SELECT 1 FROM organizations WHERE id=? AND emergency_stop=0)
       ORDER BY created_at,id LIMIT 1)`, workerId, token, expires, at, orgId, orgId, at, at, orgId);
   if (!changes(r)) return { job: null, note: 'no ready job (empty, backing off, or emergency stop)' };
@@ -85,7 +85,7 @@ export async function claimJob(db, orgId, workerId, opts = {}) {
 async function leasedRow(db, orgId, jobId, workerId, fencingToken, leaseToken) {
   const r = await first(db, 'SELECT * FROM execution_jobs WHERE org_id=? AND id=?', orgId, jobId);
   if (!r) throw new Error('job not found in org');
-  if (r.status !== 'leased' || r.lease_owner !== workerId || r.fencing_token !== Number(fencingToken) || r.lease_token !== leaseToken)
+  if (r.status !== 'leased' || r.lease_owner !== workerId || r.fencing_token !== Number(fencingToken) || r.lease_token !== leaseToken || !r.lease_expires_at || r.lease_expires_at<=now())
     throw new Error('lease/fencing mismatch: stale worker cannot mutate this job');
   return r;
 }

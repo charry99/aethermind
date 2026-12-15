@@ -66,10 +66,10 @@ test('register: duplicate, raw secret, bad credentialRef rejected; secret never 
   await assert.rejects(() => ix.registerExternalAgent(db, org.id, user.id, { ...base, secret: 'x' }), /raw credentials/);
   await assert.rejects(() => ix.registerExternalAgent(db, org.id, user.id, { ...base, authType: 'bearer', credentialRef: 'MY_SECRET' }), /credentialRef/);
   const { agent, verificationChallenge } = await ix.registerExternalAgent(db, org.id, user.id,
-    { ...base, authType: 'hmac', credentialRef: 'INTEGRATION_SECRET_FIXTURE', capabilities: [{ name: 'research' }] });
+    { ...base, fixture:false, authType: 'hmac', credentialRef: 'INTEGRATION_SECRET_'+org.id.toUpperCase().replace(/[^A-Z0-9]/g,'')+'_FIXTURE', capabilities: [{ name: 'research' }] });
   assert.equal(agent.identityStatus, 'unverified'); assert.equal(agent.credentialConfigured, true);
-  assert.ok(!JSON.stringify(agent).includes('INTEGRATION_SECRET_FIXTURE'), 'credential ref name not exposed');
-  assert.ok(agent.fixtureLabel.includes('TEST FIXTURE'));
+  assert.ok(!JSON.stringify(agent).includes('INTEGRATION_SECRET_'), 'credential ref name not exposed');
+  assert.equal(agent.fixture,false); await assert.rejects(()=>ix.registerExternalAgent(db,org.id,user.id,{...base,endpointUrl:'https://fx2.example.com/a2a',externalId:'fx2',authType:'bearer',credentialRef:'INTEGRATION_SECRET_'+org.id.toUpperCase().replace(/[^A-Z0-9]/g,'')+'_X'}),/fixture agents must not carry/);
   await assert.rejects(() => ix.registerExternalAgent(db, org.id, user.id, base), /duplicate/);
   // identity verification via discovery challenge (fixture fetch)
   const fetchImpl = async () => jsonResp(a2aCard(verificationChallenge));
@@ -77,7 +77,7 @@ test('register: duplicate, raw secret, bad credentialRef rejected; secret never 
   assert.equal(v.agent.identityStatus, 'verified');
   const bad = await ix.registerExternalAgent(db, org.id, user.id, { ...base, endpointUrl: 'https://other.example.com/a2a', externalId: 'other' });
   await assert.rejects(() => ix.verifyExternalAgent(db, org.id, user.id, bad.agent.id,
-    { resolver: publicResolver, fetchImpl: async () => jsonResp(a2aCard('wrong')) }), /not proven/);
+    { resolver: publicResolver, fetchImpl: async () => jsonResp(a2aCard('wrong')) }), /not proven|origin does not match/);
   assert.equal((await ix.getExternalAgent(db, org.id, bad.agent.id)).identityStatus, 'unverified');
 });
 
@@ -87,7 +87,7 @@ test('negotiation lifecycle, duplicate accept, execute fixture, reputation only 
     { name: 'Fixture', protocol: 'a2a', endpointUrl: 'https://agent.example.com/a2a', fixture: true, capabilities: [{ name: 'research' }] });
   await assert.rejects(() => ix.createNegotiation(db, org.id, user.id, { externalAgentId: agent.id, taskType: 'nope' }), /not in external agent capabilities/);
   const { negotiation } = await ix.createNegotiation(db, org.id, user.id, { externalAgentId: agent.id, taskType: 'research', input: { q: 'x' } }, 'idem-1');
-  const replay = await ix.createNegotiation(db, org.id, user.id, { externalAgentId: agent.id, taskType: 'research' }, 'idem-1');
+  const replay = await ix.createNegotiation(db, org.id, user.id, { externalAgentId: agent.id, taskType: 'research', input: { q: 'x' } }, 'idem-1');
   assert.equal(replay.negotiation.id, negotiation.id); assert.equal(replay.idempotentReplay, true);
   await assert.rejects(() => ix.transitionNegotiation(db, org.id, user.id, negotiation.id, 'EXECUTING'), /invalid negotiation transition/);
   await ix.transitionNegotiation(db, org.id, user.id, negotiation.id, 'PROPOSED');
@@ -147,15 +147,15 @@ test('emergency stop + unverified + cross-tenant + malformed response + TLS fail
 test('signed webhook envelope: verify, tamper, expiry, replay nonce', async () => {
   const db = await fresh(); const { user, org } = await reg(db, 'Hook15');
   const { agent } = await ix.registerExternalAgent(db, org.id, user.id,
-    { name: 'Hook', protocol: 'webhook', endpointUrl: 'https://hook.example.com/run', authType: 'hmac', credentialRef: 'INTEGRATION_SECRET_HOOK' });
-  const env = { INTEGRATION_SECRET_HOOK: 'test-secret-value' };
+    { name: 'Hook', protocol: 'webhook', endpointUrl: 'https://hook.example.com/run', authType: 'hmac', credentialRef: 'INTEGRATION_SECRET_'+org.id.toUpperCase().replace(/[^A-Z0-9]/g,'')+'_HOOK' });
+  const env = { ['INTEGRATION_SECRET_'+org.id.toUpperCase().replace(/[^A-Z0-9]/g,'')+'_HOOK']: 'test-secret-value' };
   const body = JSON.stringify({ type: 'done' });
-  const envelope = await ix.signEnvelope(env.INTEGRATION_SECRET_HOOK, body);
+  const envelope = await ix.signEnvelope('test-secret-value', body);
   assert.deepEqual(await ix.acceptWebhookCallback(db, org.id, agent.id, body, envelope, env), { accepted: true });
   await assert.rejects(() => ix.acceptWebhookCallback(db, org.id, agent.id, body, envelope, env), /replayed/);
-  const env2 = await ix.signEnvelope(env.INTEGRATION_SECRET_HOOK, body);
+  const env2 = await ix.signEnvelope('test-secret-value', body);
   await assert.rejects(() => ix.acceptWebhookCallback(db, org.id, agent.id, body + 'x', env2, env), /invalid signature/);
-  const old = await ix.signEnvelope(env.INTEGRATION_SECRET_HOOK, body, { timestamp: Math.floor(Date.now() / 1000) - 3600 });
+  const old = await ix.signEnvelope('test-secret-value', body, { timestamp: Math.floor(Date.now() / 1000) - 3600 });
   await assert.rejects(() => ix.acceptWebhookCallback(db, org.id, agent.id, body, old, env), /replay protection/);
   assert.ok(!(await ix.integrationDashboard(db, org.id)).agents.some(x => JSON.stringify(x).includes('test-secret-value')));
 });

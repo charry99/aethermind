@@ -46,7 +46,7 @@ export function rateLimit(key, limit, windowMs, nowMs = Date.now()) {
 }
 export const _resetRateLimits = () => buckets.clear();
 export function clientIp(req) {
-  return req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
+  return req.headers.get('cf-connecting-ip') || 'unknown'; // XFF is spoofable off-Cloudflare; never trust it for rate limits
 }
 // Auth: 20 attempts / 5 min / IP. Writes: 120/min/IP. Reads: 600/min/IP.
 export function checkRate(req, pathname) {
@@ -88,6 +88,6 @@ export const AGENT_STATUS = ['available', 'active', 'idle', 'failed', 'suspended
 export const AGENT_VERIFICATION = ['unverified', 'pending', 'verified'];
 export const enumOr = (v, allowed, dflt) => allowed.includes(v) ? v : dflt;
 export function validPassword(pw) {
-  return typeof pw === 'string' && pw.length >= 10 && pw.length <= 200 && /[a-zA-Z]/.test(pw) && /[0-9]/.test(pw);
+  return typeof pw === 'string' && pw.length >= 10 && pw.length <= 200 && /[a-zA-Z]/.test(pw) && /[0-9]/.test(pw) && !/^(password\d*|qwerty\d*|letmein\d*|welcome\d*|admin\d*|123456\d*|iloveyou\d*)$/i.test(pw);
 }
 export const MAX_SIM_AMOUNT = 1000000;

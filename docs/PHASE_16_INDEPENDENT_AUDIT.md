@@ -1,0 +1,6 @@
+# Phase 16 Independent Security & Protocol Audit — 2026-12-15
+Verdict: **PASS WITH FINDINGS** (local fixes; live staging still runs pre-fix d51c7307 code until owner-approved deploy + retest). Not production-ready, no external certification claimed.
+Checkpoint: checkpoints/pre-phase16-20261215.tgz SHA-256 0cba69fd194d35faa44421e8ba6248472818a7051ff2b273cba2c2c7aa97e2d3. Baseline 85/85, final 92/92 pass, 0 fail, 0 skipped.
+Method: three independent read-only audit slices (auth/tenant, integration gateway, jobs/DB/frontend), isolated SQLite + injected resolver/fetch fixtures, harmless payloads. No deploy, push, paid service, mainnet, or staging data change. Local .git has no commits, so working tree could not be diffed against d51c7307 locally.
+Prior claims reproduced: tenant isolation/IDOR/SQLi/CSRF/XSS-sink absence, hashed sessions, emergency guards (normalized), duplicate settlement, evidence tamper detection, fixture-only protocol status. Claims that failed: demo fully read-only, secrets safe in effect, SSRF mapped-IPv6 block, local-server emergency stop, license enforcement.
+Protocol evidence: fixture-only. No live A2A/MCP/OpenAPI peer contacted; no compatibility claim beyond spec-shaped fixtures.

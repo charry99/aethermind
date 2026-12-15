@@ -147,6 +147,7 @@ test('financial integrity: unbalanced rejected, duplicate settlement rejected, b
                                { account: 'agent-earnings-sim', debitMinor: 0, creditMinor: 4999 }] }), /unbalanced/);
   await assert.rejects(() => repo.postJournal(db, a.org.id, a.user.id, {
     entries: [{ account: 'x', debitMinor: 100, creditMinor: 100 }, { account: 'y', debitMinor: 0, creditMinor: 100 }] }), /one-sided/);
+  await db.prepare("UPDATE missions SET status='approved' WHERE id=?").bind(m.id).run();
   await repo.ledgerEntry(db, a.org.id, a.user.id, { missionId: m.id, amount: 50, kind: 'settlement' });
   await assert.rejects(() => repo.ledgerEntry(db, a.org.id, a.user.id, { missionId: m.id, amount: 50, kind: 'settlement' }),
     /duplicate settlement/);

@@ -532,7 +532,7 @@ export async function createInvite(db, orgId, actor, b = {}, idempotencyKey) {
   if (!role) throw new Error('invalid invite role (org-owner cannot be invited)');
   const org = await repo.getOrg(db, orgId);
   const members = await first(db, "SELECT (SELECT COUNT(*) FROM memberships WHERE org_id=?) + (SELECT COUNT(*) FROM org_invites WHERE org_id=? AND status='pending' AND expires_at>?) c", orgId, orgId, now());
-  if (members.c >= EDITIONS[org.edition].seats) throw new Error('seat limit reached for edition ' + org.edition);
+  const effSeats=await repo.effectiveEdition(db,orgId,org.edition); if (members.c >= EDITIONS[effSeats].seats) throw new Error('seat limit reached for edition ' + effSeats);
   if (idempotencyKey) {
     const prev = await idemLookup(db, orgId, 'invite.create', idempotencyKey);
     if (prev) return { invite: await getInvite(db, orgId, prev.resource_id), idempotentReplay: true, note: 'Invite token is shown only once at creation.' };
@@ -570,7 +570,7 @@ export async function acceptInvite(db, user, token) {
   if (r.email.toLowerCase() !== user.email.toLowerCase()) throw new Error('invite was issued to a different email');
   const existing = await first(db, 'SELECT role FROM memberships WHERE org_id=? AND user_id=?', r.org_id, user.id);
   if (!existing) { const org = await repo.getOrg(db, r.org_id); const mc = await first(db, 'SELECT COUNT(*) c FROM memberships WHERE org_id=?', r.org_id);
-    if (mc.c >= EDITIONS[org.edition].seats) throw new Error('seat limit reached for edition ' + org.edition); }
+    const effSeats=await repo.effectiveEdition(db,r.org_id,org.edition); if (mc.c >= EDITIONS[effSeats].seats) throw new Error('seat limit reached for edition ' + effSeats); }
   const stmts = [db.prepare("UPDATE org_invites SET status='accepted', accepted_by=? WHERE id=? AND status='pending'").bind(user.id, r.id)];
   if (!existing) stmts.push(db.prepare('INSERT INTO memberships(id,org_id,user_id,role,created_at) VALUES(?,?,?,?,?)')
     .bind(id('mem'), r.org_id, user.id, r.role, now()));
@@ -641,6 +641,7 @@ export async function activateLicense(db, orgId, actor, code) {
   const r = await first(db, 'SELECT * FROM licenses WHERE org_id=? AND activation_hash=?', orgId, await hash(String(code)));
   if (!r) throw new Error('activation code invalid for this org');
   if (r.status === 'active') return { license: licenseShape(r), idempotentReplay: true };
+  if (r.status !== 'pending-activation') throw new Error('license is not pending activation');
   if (r.expires_at && r.expires_at <= now()) throw new Error('license expired');
   await db.batch([
     db.prepare("UPDATE licenses SET status='active', activated_at=?, version=version+1 WHERE org_id=? AND id=?").bind(now(), orgId, r.id),

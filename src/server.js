@@ -43,7 +43,7 @@ const server=http.createServer(async(req,res)=>{
       if(p==='/api/audit')return send(res,200,{audit:store.audit.filter(a=>a.orgId===orgId).slice(-100)});
       if(p==='/api/licenses')return send(res,200,{licenses:store.licenses.filter(l=>l.orgId===orgId),editions:core.EDITIONS});
       if(p==='/api/whitelabel'&&req.method==='POST'){if(!['org-owner','admin'].includes(core.roleOf(store,user.id,orgId)))return send(res,403,{error:'owner/admin only'});org.whiteLabel={brand:String(b.brand||'AETHERMIND').slice(0,40),accent:String(b.accent||'#22d3ee').slice(0,20)};save();return send(res,200,{org});}
-      if(p==='/api/emergency-stop'&&req.method==='POST'){if(!['org-owner','admin'].includes(core.roleOf(store,user.id,orgId)))return send(res,403,{error:'owner/admin only'});store.emergencyStop=!!b.on;save();return send(res,200,{emergencyStop:false});}
+      if(p==='/api/emergency-stop'&&req.method==='POST'){if(!['org-owner','admin'].includes(core.roleOf(store,user.id,orgId)))return send(res,403,{error:'owner/admin only'});org.emergencyStop=!!b.on;save();return send(res,200,{emergencyStop:org.emergencyStop});}
       return send(res,404,{error:'not found'});
     }
     let file=p==='/'?'/index.html':p;

@@ -16,7 +16,7 @@ test('viewer cannot write base routes; verified/demo not self-assertable',async(
  assert.equal(ag.data.agent.verification,'unverified');assert.equal(ag.data.agent.demo,false);});
 test('admin cannot self-promote to owner or remove owner',async()=>{const{call,a,b}=await setup();
  await call(`/api/org/members/${b.user.id}`,{method:'PATCH',token:a.token,body:{orgId:a.org.id,role:'admin'}});
- let r=await call(`/api/org/members/${b.user.id}`,{method:'PATCH',token:b.token,body:{orgId:a.org.id,role:'org-owner'}});assert.equal(r.status,400);
+ let r=await call(`/api/org/members/${b.user.id}`,{method:'PATCH',token:b.token,body:{orgId:a.org.id,role:'org-owner'}});assert.ok([400,403].includes(r.status));
  r=await call(`/api/org/members/${a.user.id}`,{method:'DELETE',token:b.token,body:{orgId:a.org.id}});assert.equal(r.status,400);});
 test('api keys are non-admin and die on creator suspension',async()=>{const{db,call,a}=await setup();
  const k=await call('/api/api-keys',{method:'POST',token:a.token,body:{orgId:a.org.id,name:'k',scopes:['read','write']}});const secret=k.data.secret;assert.ok(secret);

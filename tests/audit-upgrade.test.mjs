@@ -194,8 +194,9 @@ test('negotiations + alliances: lifecycle, counter, idempotency, validation', as
 });
 
 test('evidence report download + ledger refund (partial, cap, idempotent, SIM)', async () => {
-  const { call, a, mkMission } = await setup();
+  const { call, a, mkMission, transition } = await setup();
   const m = await mkMission(a, 'Paid sim');
+  for (const to of ['published','matched','accepted','running','submitted','verification','approved']) await transition(a,m.id,to);
   let r = await call('/api/ledger', { method: 'POST', token: a.token,
     body: { orgId: a.org.id, missionId: m.id, amount: 80, kind: 'settlement' } });
   assert.equal(r.status, 201); const tx = r.data.tx;
@@ -262,7 +263,8 @@ test('org members, invites, roles, settings (org + user)', async () => {
 });
 
 test('usage, entitlements, license activation/expiry, subscription config (no payments)', async () => {
-  const { call, a, mkAgent, mkMission } = await setup();
+  const { db, call, a, mkAgent, mkMission } = await setup();
+  await db.prepare("UPDATE users SET platform_role='platform-admin' WHERE id=?").bind(a.user.id).run(); // license issuance is platform-only (Phase 16)
   await mkAgent(a, 'U1'); await mkMission(a, 'U mission');
   let r = await call(`/api/usage?orgId=${a.org.id}`, { token: a.token });
   assert.equal(r.data.usage.current.agents, 1); assert.ok(r.data.usage.remaining.agents > 0);

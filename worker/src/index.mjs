@@ -176,7 +176,7 @@ async function dispatchUpgrade(req, db, url, p, b, user, orgId, role, idem, env 
   if (p === '/api/usage') return json({ usage: await up.usageReport(db, orgId) });
   if (p === '/api/entitlements') return json({ entitlements: await up.entitlements(db, orgId) });
   if (p === '/api/licenses' && req.method === 'GET') return json({ licenses: await up.listLicensesFull(db, orgId), editions: core.EDITIONS });
-  if (p === '/api/licenses' && write) { needAdmin(); return json(await up.createLicense(db, orgId, user.id, b), 201); }
+  if (p === '/api/licenses' && write) { needAdmin(); if(!(await up.isPlatformAdmin(db,user.id))) throw new Error('license issuance is platform-admin only; org admins may only activate externally issued codes'); return json(await up.createLicense(db, orgId, user.id, b), 201); }
   if (p === '/api/licenses/activate') { needAdmin(); return json(await up.activateLicense(db, orgId, user.id, b.code || b.activationCode)); }
   if (p === '/api/subscription' && req.method === 'GET') return json(await up.getSubscription(db, orgId));
   if (p === '/api/subscription' && write) { needAdmin(); return json(await up.setSubscription(db, orgId, user.id, b)); }
@@ -256,6 +256,7 @@ async function handleNormalized(req, env, url, p, b) {
   const user = apiKeyUser || await repo.userForToken(db, token);
   if (p === '/api/sessions/revoke-all' && req.method === 'POST') {
     if (!user || user.apiKey) return json({ error: 'sign in required' }, 401);
+    if (user.email==='demo@aethermind.local') return json({ error: 'demo account is read-only' }, 403);
     return json({ revoked: await repo.revokeAllSessions(db, user.id) });
   }
   if (!user) return json({ error: 'sign in required' }, 401);
@@ -265,10 +266,12 @@ async function handleNormalized(req, env, url, p, b) {
   // Non-tenant upgrade routes (session auth only, never API keys).
   if (p === '/api/org/invites/accept' && req.method === 'POST') {
     if (user.apiKey) return json({ error: 'api keys cannot accept invites' }, 403);
+    if (user.email==='demo@aethermind.local') return json({ error: 'demo account is read-only' }, 403);
     return json(await up.acceptInvite(db, user, b.token));
   }
   if (p === '/api/settings/me') {
     if (user.apiKey) return json({ error: 'api keys have no user settings' }, 403);
+    if (req.method!=='GET' && user.email==='demo@aethermind.local') return json({ error: 'demo account is read-only' }, 403);
     return req.method === 'GET' ? json(await up.getUserSettings(db, user.id))
       : json(await up.updateUserSettings(db, user.id, b));
   }
@@ -300,7 +303,7 @@ async function handleNormalized(req, env, url, p, b) {
   const org = await repo.getOrg(db, orgId);
   if (org && org.status === 'suspended') return json({ error: 'organization suspended by platform admin' }, 403);
   const idem = req.headers.get('idempotency-key') || b.idempotencyKey || undefined;
-  if (req.method !== 'GET' && !user.apiKey && !up.WRITE_ROLES.includes(role))
+  if (req.method !== 'GET' && !up.WRITE_ROLES.includes(role))
     return json({ error: 'insufficient role: read-only role cannot write' }, 403);
   const upgraded = await dispatchUpgrade(req, db, url, p, b, user, orgId, role, idem, env);
   if (upgraded) return upgraded;
@@ -314,7 +317,7 @@ async function handleNormalized(req, env, url, p, b) {
   if (p === '/api/swarm/run' && req.method === 'POST') return json({ workflow: await repo.runSwarm(db, orgId, user.id, b.missionId, idem) });
   if (p === '/api/ledger' && req.method === 'GET') return json({ ledger: await repo.listLedger(db, orgId, { limit: url.searchParams.get('limit'), offset: url.searchParams.get('offset') }), balance: await repo.ledgerBalance(db, orgId), simulation: true });
   if (p === '/api/ledger' && req.method === 'POST') return json(await repo.ledgerEntry(db, orgId, user.id, { ...b, idempotencyKey: idem }), 201);
-  if (p === '/api/evidence') return json({ evidence: await repo.listEvidence(db, orgId, { limit: url.searchParams.get('limit') }), chain: await repo.verifyEvidenceChain(db, orgId) });
+  if (p === '/api/evidence') return json({ evidence: await repo.listEvidence(db, orgId, { limit: url.searchParams.get('limit'), offset: url.searchParams.get('offset') }), chain: await repo.verifyEvidenceChain(db, orgId) });
   if (p === '/api/security/scan' && req.method === 'POST') return json({ events: await repo.securityScan(db, orgId) });
   if (p === '/api/security') return json({ events: await repo.listSecurity(db, orgId, { limit: url.searchParams.get('limit') }) });
   if (p === '/api/audit') return json({ audit: await repo.listAudit(db, orgId, { limit: url.searchParams.get('limit') }) });
@@ -362,7 +365,7 @@ export default {
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         const text = await req.text();
         if (text.length > 65536) return json({ error: 'body too large' }, 413);
-        if (text.trim()) { try { b = JSON.parse(text); } catch { return json({ error: 'invalid JSON' }, 400); } }
+        if (text.trim()) { try { b = JSON.parse(text); } catch { return json({ error: 'invalid JSON' }, 400); } if(!b||typeof b!=='object'||Array.isArray(b)) return json({ error: 'invalid body' }, 400); }
       }
       if (env.AETHERMIND_DATA_MODE === 'normalized') return await handleNormalized(req, env, url, p, b);
       if (isUpgradeRoute(p)) return json({ error: 'this API requires normalized data mode (AETHERMIND_DATA_MODE=normalized)' }, 501);
@@ -408,7 +411,7 @@ export default {
       return json({ error: 'not found' }, 404);
     } catch (e) {
       if (e && e.code === 'CONFLICT') return json({ error: e.message }, 409);
-      const known = /required|invalid|not found|denied|only|blocked|rejected|out of range|positive|limit reached|registration failed|sign in|unbalanced|one-sided|nothing to update|insufficient|cycle|already exists|exceeds|expired|suspended|cannot|unknown|must be|too large|not satisfied|duplicate|different email|invite|read-only|terminal|only failed/i;
+      const known = /required|invalid|not found|denied|only|blocked|rejected|out of range|positive|limit reached|registration failed|sign in|unbalanced|one-sided|nothing to update|insufficient|cycle|already exists|exceeds|expired|suspended|cannot|unknown|must be|too large|not satisfied|duplicate|different email|invite|read-only|terminal|only failed|must not|fixture/i;
       if (e && known.test(e.message || '')) return json({ error: e.message }, 400);
       console.error('aethermind internal error', e && e.message);
       return json({ error: 'internal error' }, 500);
